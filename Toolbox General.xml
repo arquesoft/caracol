@@ -1,6 +1,6 @@
 <?xml  version='1.0' encoding='windows-1252' ?>
 <UMLProfile profiletype="uml2">
-	<Documentation id="CD0DE40928" name="Caracol_General" version="1.0" alias="General" notes="Alias=General;"/>
+	<Documentation id="CD0DE40928" name="Caracol_General" version="1.1" alias="General" notes="Alias=General;"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Caracol Infraestructura" notes="" cx="188" cy="70" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -21,6 +21,7 @@
 					<Tag name="Caracol::Función de usuario(UML::Activity)" type="" description="" unit="" values="" default="Función de usuario"/>
 					<Tag name="Caracol::Menú(UML::Class)" type="" description="" unit="" values="" default="Menú"/>
 					<Tag name="Caracol::Nodo Servicio(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio"/>
+					<Tag name="Caracol::Nodo Servicio Nube(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio Nube"/>
 					<Tag name="Caracol::Perfil de usuario(UML::Actor)" type="" description="" unit="" values="" default="Perfil de usuario"/>
 					<Tag name="Caracol::Servicio(UML::ProvidedInterface)" type="" description="" unit="" values="" default="Servicio"/>
 				</TaggedValues>

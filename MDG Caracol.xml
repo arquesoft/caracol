@@ -1,5 +1,5 @@
 <?xml  version='1.0' encoding='windows-1252' ?>
-<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.0" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
+<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.1" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
 AAAAAAAAAAAAwMDAwMDAwMDAwMDAuLKwo4qBlGdSi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sc
 i0sco4qBvr29wMDAwMDAwMDAvr29mnZni0sci0sci0sci0sci0sci0sci0sc
@@ -19,7 +19,7 @@ vr29wMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sci0sco4qB
 vr29wMDAwMDAwMDAwMDAwMDAwMDAuLKwo4qBlGdTi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDA
 </Image></Icon><UMLProfiles><UMLProfile profiletype="uml2">
-	<Documentation id="8D3948E715" name="Caracol" version="1.0" notes="Caracol"/>
+	<Documentation id="8D3948E715" name="Caracol" version="1.1" notes="Caracol"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Aplicación" metatype="Aplicación" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -177,6 +177,13 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					</Apply>
 				</AppliesTo>
 			</Stereotype>
+			<Stereotype name="Nodo Servicio Nube" metatype="Nodo Servicio Nube" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
+				<AppliesTo>
+					<Apply type="Component">
+						<Property name="isIndirectlyInstantiated" value="true"/>
+					</Apply>
+				</AppliesTo>
+			</Stereotype>
 			<Stereotype name="Perfil de usuario" metatype="Perfil de usuario" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
 				<AppliesTo>
 					<Apply type="Actor"/>
@@ -255,7 +262,7 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 		<Metamodel/>
 	</Content>
 </UMLProfile></DiagramProfile><UIToolboxes><UMLProfile profiletype="uml2">
-	<Documentation id="F980E6B29F" name="Caracol_Aplicaciones" version="1.0" alias="Aplicaciones" notes="Alias=Aplicaciones;"/>
+	<Documentation id="F980E6B29F" name="Caracol_Aplicaciones" version="1.1" alias="Aplicaciones" notes="Alias=Aplicaciones;"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Caracol Aplicaciones" notes="" cx="280" cy="140" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -268,6 +275,7 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					<Tag name="Caracol::Función de usuario(UML::Activity)" type="" description="" unit="" values="" default="Función de usuario"/>
 					<Tag name="Caracol::Menú(UML::Class)" type="" description="" unit="" values="" default="Menú"/>
 					<Tag name="Caracol::Nodo Servicio(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio"/>
+					<Tag name="Caracol::Nodo Servicio Nube(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio Nube"/>
 					<Tag name="Caracol::Perfil de usuario(UML::Actor)" type="" description="" unit="" values="" default="Perfil de usuario"/>
 					<Tag name="Caracol::Servicio(UML::ProvidedInterface)" type="" description="" unit="" values="" default="Servicio"/>
 					<Tag name="UML::Association" type="" description="" unit="" values="" default="Asociación"/>
@@ -298,7 +306,7 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 		<Metamodel/>
 	</Content>
 </UMLProfile><UMLProfile profiletype="uml2">
-	<Documentation id="CD0DE40928" name="Caracol_General" version="1.0" alias="General" notes="Alias=General;"/>
+	<Documentation id="CD0DE40928" name="Caracol_General" version="1.1" alias="General" notes="Alias=General;"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Caracol Infraestructura" notes="" cx="188" cy="70" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -319,6 +327,7 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					<Tag name="Caracol::Función de usuario(UML::Activity)" type="" description="" unit="" values="" default="Función de usuario"/>
 					<Tag name="Caracol::Menú(UML::Class)" type="" description="" unit="" values="" default="Menú"/>
 					<Tag name="Caracol::Nodo Servicio(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio"/>
+					<Tag name="Caracol::Nodo Servicio Nube(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio Nube"/>
 					<Tag name="Caracol::Perfil de usuario(UML::Actor)" type="" description="" unit="" values="" default="Perfil de usuario"/>
 					<Tag name="Caracol::Servicio(UML::ProvidedInterface)" type="" description="" unit="" values="" default="Servicio"/>
 				</TaggedValues>
