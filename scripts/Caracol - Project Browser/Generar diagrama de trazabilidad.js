@@ -464,8 +464,9 @@ function OnProjectBrowserScript() {
     // 4. Nota con la fecha
     var pkgNota = esApp ? raizPkg : Repository.GetPackageByID(raizEl.PackageID);
     var nota = pkgNota.Elements.AddNew("", "Note");
-    nota.Notes = "Diagrama de trazabilidad generado el " + fecha + " por " + Repository.GetCurrentLoginUser(true) +
+    nota.Notes = "Diagrama de trazabilidad generado el " + fecha + " por " + Repository.GetCurrentLoginUser(false) +
         ".\r\nRefleja las relaciones a esa fecha. Para actualizarlo, vuelva a ejecutar el script sobre '" + nombreObj + "'.";
+    if (!esApp) nota.ParentID = raizEl.ElementID; // la nota queda dentro del servidor en el navegador
     nota.Update();
     var dn = diag.DiagramObjects.AddNew("l=" + X0 + ";r=" + (X0 + 520) + ";t=20;b=70;", "");
     dn.ElementID = nota.ElementID; dn.Update();
