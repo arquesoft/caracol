@@ -1,1 +1,3 @@
 .ea-sync/pending-push.json
+_build/*
+!_build/build_mdg.py
