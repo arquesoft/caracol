@@ -48,7 +48,7 @@
  },
  "hash_mode": "utf16le",
  "last_pull": "2026-11-20T23:40:57",
- "last_push": "2026-11-20T23:53:39",
+ "last_push": "2026-11-30T19:41:29",
  "scripts": {
   "{1A75C1B9-9B85-4f86-821B-58AA3B2E4B08}": {
    "group": "{05B192DD-0EB9-4106-9E71-2EB49FC5E4EE}",
@@ -103,6 +103,15 @@
    "notes": "<Script Name=\"Reporte de Proyectos\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Normal/Reporte de Proyectos.js",
    "sha": "82BC08946C2E6B514F4ECF392549D993A6CB2B6B1F99395B2BFCC866B7D1A6A2"
+  },
+  "{9BA0272A-AB54-49C0-BD64-9A60DF580DB5}": {
+   "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
+   "hash": "AB7F35FA802236DE5ACDCD41A1BD3F20F6805968B399DD3E6B9DF0C531E0F65B",
+   "lang": "JScript",
+   "name": "Generar diagrama de trazabilidad",
+   "notes": "<Script Name=\"Generar diagrama de trazabilidad\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol - Project Browser/Generar diagrama de trazabilidad.js",
+   "sha": "F9DB25728EB2C236387EFAE2035F5465E6276B0A9669884BA8A85BAE442300A6"
   },
   "{A134CBBC-C82B-420a-BE17-3CFC286D0E64}": {
    "group": "{BB58F3AB-CBCD-4392-AB4B-C0B3465161FF}",
