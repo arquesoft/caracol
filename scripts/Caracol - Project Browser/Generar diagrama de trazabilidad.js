@@ -21,6 +21,8 @@
  *       aparecen en sus diagramas (p. ej. el diagrama de despliegue).
  *     - Servidor: tambien las aplicaciones en cuyos diagramas (p. ej. despliegue) aparece.
  *     - Todo elemento que vive dentro de una aplicacion se muestra como la aplicacion.
+ *     - Un elemento incrustado en otro (p. ej. un Servicio dentro de su Nodo Servicio) se
+ *       muestra como su contenedor, y los conectores de los incrustados cuentan para el contenedor.
  *   Los diagramas que empiezan por "Trazabilidad - " no cuentan como relacion.
  */
 
@@ -173,12 +175,26 @@ function cargarObjetos(ids) {
     var faltan = [];
     for (var i = 0; i < ids.length; i++) if (!OBJ[ids[i]]) faltan.push(ids[i]);
     if (!faltan.length) return;
-    var filas = sqlLotes("SELECT Object_ID AS oid, Name AS nm, Object_Type AS ot, Stereotype AS st, Package_ID AS pk " +
-        "FROM t_object WHERE Object_ID IN ({IDS})", faltan);
-    for (var j = 0; j < filas.length; j++) {
-        var f = filas[j];
-        OBJ[f.oid] = { name: f.nm, type: f.ot, st: f.st || "", pkg: f.pk };
+    var guard = 0;
+    while (faltan.length && guard++ < 10) {
+        var filas = sqlLotes("SELECT Object_ID AS oid, Name AS nm, Object_Type AS ot, Stereotype AS st, Package_ID AS pk, ParentID AS par " +
+            "FROM t_object WHERE Object_ID IN ({IDS})", faltan);
+        var padres = {};
+        for (var j = 0; j < filas.length; j++) {
+            var f = filas[j];
+            var par = (f.par && f.par != "0") ? f.par : "";
+            OBJ[f.oid] = { name: f.nm, type: f.ot, st: f.st || "", pkg: f.pk, par: par };
+            if (par && !OBJ[par]) padres[par] = true;
+        }
+        faltan = claves(padres); // tambien se cargan los elementos que contienen a los anteriores
     }
+}
+
+// Un elemento incrustado en otro (p. ej. un Servicio dentro de su Nodo Servicio) se muestra como su contenedor
+function contenedor(oid) {
+    var guard = 0;
+    while (OBJ[oid] && OBJ[oid].par && OBJ[OBJ[oid].par] && guard++ < 20) oid = OBJ[oid].par;
+    return oid;
 }
 
 function esAplicacion(oid) { return OBJ[oid] && OBJ[oid].type == "Package" && OBJ[oid].st == ESTEREOTIPO_APLICACION; }
@@ -186,6 +202,7 @@ function esServidor(oid) { return OBJ[oid] && OBJ[oid].st == ESTEREOTIPO_SERVIDO
 
 // Convierte un elemento en el nodo que se dibuja ("" = no se dibuja)
 function nodoVisible(oid) {
+    oid = contenedor(oid);
     var o = OBJ[oid];
     if (!o) return "";
     if (paqueteExcluido(o.pkg)) return "";
@@ -225,6 +242,17 @@ function relacionados(nodos) {
         var filas = sqlLotes("SELECT Object_ID AS oid, Package_ID AS pk FROM t_object WHERE Package_ID IN ({IDS})", pkgsApps);
         for (i = 0; i < filas.length; i++) {
             if (!miembroDe[filas[i].oid]) { miembroDe[filas[i].oid] = pkgDeNodo[filas[i].pk]; miembros.push(filas[i].oid); }
+        }
+    }
+
+    // Elementos incrustados en los nodos (p. ej. los Servicios de un Nodo Servicio)
+    var nivel = [];
+    for (i = 0; i < nodos.length; i++) if (!esAplicacion(nodos[i])) nivel.push(nodos[i]);
+    for (var prof = 0; prof < 3 && nivel.length; prof++) {
+        var hijos = sqlLotes("SELECT Object_ID AS oid, ParentID AS par FROM t_object WHERE ParentID IN ({IDS})", nivel);
+        nivel = [];
+        for (i = 0; i < hijos.length; i++) {
+            if (!miembroDe[hijos[i].oid]) { miembroDe[hijos[i].oid] = miembroDe[hijos[i].par]; miembros.push(hijos[i].oid); nivel.push(hijos[i].oid); }
         }
     }
 
