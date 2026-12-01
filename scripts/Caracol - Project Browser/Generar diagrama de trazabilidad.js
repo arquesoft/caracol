@@ -8,10 +8,9 @@
  * Descripcion:
  *   Se ejecuta (clic derecho > Specialize > Scripts) sobre una Aplicacion (paquete con
  *   estereotipo "Aplicacion") o sobre un Servidor (elemento con estereotipo "Servidor").
- *   Crea dentro del objeto un diagrama "Trazabilidad - <nombre>" con tres columnas:
+ *   Crea dentro del objeto un diagrama "Trazabilidad - <nombre>" con dos columnas:
  *     1. El objeto.
- *     2. Los elementos conectados al objeto (primer nivel).
- *     3. Los elementos conectados a los de la columna 2 (segundo nivel).
+ *     2. Los elementos conectados directamente al objeto (solo primer nivel).
  *   Solo se usan conectores reales del modelo, asi que todo lo que aparece en las columnas
  *   queda unido por una linea. Si el diagrama ya existe, lo borra y lo vuelve a generar.
  *
@@ -413,20 +412,6 @@ function OnProjectBrowserScript() {
     }
     out("Relaciones de primer nivel: " + col2.length);
 
-    var padres3 = {}, hijos2 = {}, col3 = [];
-    var a2 = col2.length ? conectados(col2) : [];
-    for (i = 0; i < col2.length; i++) hijos2[col2[i]] = [];
-    for (i = 0; i < a2.length; i++) {
-        var p = a2[i].de, h = a2[i].a;
-        if (h == raiz || enCol2[h]) continue;
-        if (!padres3[h]) { padres3[h] = []; col3.push(h); }
-        var ya = false;
-        for (k = 0; k < padres3[h].length; k++) if (padres3[h][k] == p) ya = true;
-        if (!ya) { padres3[h].push(p); hijos2[p].push(h); }
-        usarInterfaz(p, a2[i].finDe, "der");
-        usarInterfaz(h, a2[i].finA, "izq");
-    }
-    out("Relaciones de segundo nivel: " + col3.length);
 
     // Relacion por despliegue (sin conector), en recuadro aparte
     var grupo = esSrv ? appsQueDespliegan(raiz) : servidoresDeApp(raiz);
@@ -438,40 +423,23 @@ function OnProjectBrowserScript() {
     out(tituloGrupo + ": " + grupo.length);
 
     // 3. Tamannos: los nodos con interfaces incrustadas se agrandan verticalmente
-    var alto = {}, todos = [raiz].concat(col2).concat(col3);
+    var alto = {}, todos = [raiz].concat(col2);
     for (i = 0; i < todos.length; i++) {
         var u = usados[todos[i]] || {}, izq = 0, der = 0;
         for (var e in u) if (u.hasOwnProperty(e)) { if (u[e] == "izq") izq++; else der++; }
         alto[todos[i]] = Math.max(ALTO, Math.max(izq, der) * PASO_IF + 20);
     }
 
-    // 4. Posiciones (baricentros para reducir cruces)
+    // 4. Posiciones: columna 2 ordenada por tipo y nombre, una debajo de otra
     col2.sort(compararGrupo);
-    var ideal = {}, y = Y0, pos2, pos3 = {};
+    var ideal = {}, y = Y0, pos2;
     for (i = 0; i < col2.length; i++) { ideal[col2[i]] = y + alto[col2[i]] / 2; y += alto[col2[i]] + SEP_Y; }
     pos2 = ubicar(col2, ideal, alto, Y0);
-    for (var it = 0; it < 3; it++) {
-        var bary = {};
-        for (i = 0; i < col3.length; i++) {
-            var ps = padres3[col3[i]], s = 0;
-            for (j = 0; j < ps.length; j++) s += pos2[ps[j]] + alto[ps[j]] / 2;
-            bary[col3[i]] = s / ps.length;
-        }
-        col3.sort(function (a, b) { return (bary[a] - bary[b]) || compararGrupo(a, b); });
-        pos3 = ubicar(col3, bary, alto, Y0);
-        var ideal2 = {};
-        for (i = 0; i < col2.length; i++) {
-            var hs = hijos2[col2[i]], t = 0;
-            for (j = 0; j < hs.length; j++) t += pos3[hs[j]] + alto[hs[j]] / 2;
-            ideal2[col2[i]] = hs.length ? t / hs.length : pos2[col2[i]] + alto[col2[i]] / 2;
-        }
-        pos2 = ubicar(col2, ideal2, alto, Y0);
-    }
 
     var w1 = anchoDe(raiz), w2 = ANCHO_MIN;
     for (i = 0; i < col2.length; i++) w2 = Math.max(w2, anchoDe(col2[i]));
     for (i = 0; i < grupo.length; i++) w2 = Math.max(w2, anchoDe(grupo[i]) + 40);
-    var x1 = X0, x2 = x1 + w1 + SEP_X, x3 = x2 + w2 + SEP_X;
+    var x1 = X0, x2 = x1 + w1 + SEP_X;
 
     var fin2 = Y0;
     for (i = 0; i < col2.length; i++) fin2 = Math.max(fin2, pos2[col2[i]] + alto[col2[i]]);
@@ -493,7 +461,7 @@ function OnProjectBrowserScript() {
     if (sx.indexOf("MDGDgm=") < 0) diag.StyleEx = sx + "MDGDgm=" + TIPO_DIAGRAMA_MDG + ";";
     var fecha = fechaHoy();
     diag.Notes = "Diagrama de trazabilidad generado automáticamente el " + fecha + ". " +
-        "Columna 1: " + nombreObj + ". Columna 2: elementos conectados. Columna 3: elementos conectados a los de la columna 2. " +
+        "Columna 1: " + nombreObj + ". Columna 2: elementos conectados directamente (primer nivel). " +
         "Para actualizarlo, vuelva a ejecutar el script 'Generar diagrama de trazabilidad'.";
     diag.Update();
 
@@ -526,7 +494,6 @@ function OnProjectBrowserScript() {
     }
     colocar(raiz, x1, yRaiz, w1);
     for (i = 0; i < col2.length; i++) colocar(col2[i], x2, pos2[col2[i]], anchoDe(col2[i]));
-    for (i = 0; i < col3.length; i++) colocar(col3[i], x3, pos3[col3[i]], anchoDe(col3[i]));
 
     // 7. Recuadro aparte con la relacion por despliegue (sin lineas)
     if (grupo.length) {
