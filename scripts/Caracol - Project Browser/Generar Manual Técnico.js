@@ -531,13 +531,20 @@ function construirEncabezado(sec) {
 	if (LOGO_BASE64) {
 		var ruta = archivoTemp(LOGO_BASE64.indexOf("/9j/") == 0 ? ".jpg" : ".png");   // Word necesita la extensión correcta
 		guardarBase64(ruta, LOGO_BASE64);
-		try {
-			var img = finCelda(celdaLogo).InlineShapes.AddPicture(ruta, false, true);
-			img.LockAspectRatio = -1;
-			img.Height = cm(ENCABEZADO.logoAltoCm);
-			var maxAncho = anchoUtil * ENCABEZADO.anchos[0] / 100 - cm(0.4);
-			if (img.Width > maxAncho) img.Width = maxAncho;
-		} catch (e) { avisos.push("No se pudo insertar el logo del encabezado: " + (e.message || e)); }
+		var img = null;
+		try { img = finCelda(celdaLogo).InlineShapes.AddPicture(ruta, false, true); }
+		catch (e) { avisos.push("No se pudo insertar el logo del encabezado: " + (e.message || e)); }
+		if (img) {
+			try {
+				// tamaño proporcional calculado aquí (LockAspectRatio falla en el encabezado)
+				var proporcion = img.Width / img.Height;
+				var alto = cm(ENCABEZADO.logoAltoCm);
+				var maxAncho = anchoUtil * ENCABEZADO.anchos[0] / 100 - cm(0.4);
+				if (alto * proporcion > maxAncho) alto = maxAncho / proporcion;
+				img.Height = alto;
+				img.Width = alto * proporcion;
+			} catch (e2) { avisos.push("No se pudo ajustar el tamaño del logo: " + (e2.message || e2)); }
+		}
 	}
 	// párrafo vacío que Word deja después de la tabla: lo más pequeño posible
 	var ultimo = enc.Range.Paragraphs.Last.Range;
