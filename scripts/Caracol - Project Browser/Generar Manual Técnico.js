@@ -114,7 +114,7 @@ var CAPITULOS = [
 	},
 	{
 		carpeta: "Modelo de Datos", titulo: "Definición de las tablas", nivel: 2, padre: { titulo: "MODELO DE DATOS", nivel: 1 },
-		bloques: [{ tipo: "diagramas", tituloDiagrama: 3, imagen: false,
+		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: false,
 			tabla: [{ titulo: "Tabla", campo: "Name", ancho: 35 }, { titulo: "Descripción", campo: "Notes", ancho: 65 }] }]
 	},
 	{
@@ -347,12 +347,50 @@ function texto(t) {
 	for (var i = 0; i < lineas.length; i++) escribirParrafo(lineas[i], wdStyleNormal);
 }
 
-function insertarRtf(rtf) {
+// Inserta un documento enlazado (RTF). nivelBase = nivel del título del capítulo (0 = sin título)
+function insertarRtf(rtf, nivelBase) {
 	var ruta = archivoTemp(".rtf");
 	guardarTexto(ruta, rtf);
 	var r = parrafoNuevo();
+	var inicio = r.Start;
 	r.InsertFile(ruta, "", false, false, false);
+	normalizarTitulos(doc.Range(inicio, doc.Content.End), nivelBase || 0);
 	parrafoNuevo();
+}
+
+// Los títulos que traen los documentos enlazados vienen con su propia numeración (p. ej. "3.1"
+// de la plantilla vieja). Se les quita y se ponen con los estilos de título del manual, un nivel
+// por debajo del capítulo, para que la numeración y la tabla de contenido queden consecutivas.
+// Los títulos vacíos pasan a texto normal. Si el capítulo no tiene título (nivelBase 0) o el
+// nivel pasaría de 3, quedan como texto en negrita sin número.
+function normalizarTitulos(rango, nivelBase) {
+	var titulos = [], minimo = 10;
+	for (var en = new Enumerator(rango.Paragraphs); !en.atEnd(); en.moveNext()) {
+		var p = en.item();
+		var nv = p.OutlineLevel;                            // 1..9 = título, 10 = texto
+		if (nv >= 1 && nv <= 9) { titulos.push({ p: p, nv: nv }); if (nv < minimo) minimo = nv; }
+	}
+	for (var i = 0; i < titulos.length; i++) {
+		var par = titulos[i].p;
+		par.Range.ListFormat.RemoveNumbers();
+		quitarNumeroEscrito(par);
+		var vacio = ("" + par.Range.Text).replace(/[\s\x07\x0b\x0c]+/g, "") == "";
+		par.Reset();                                        // quita formato de párrafo propio (sangrías, nivel de esquema)
+		if (vacio) { par.Style = doc.Styles(wdStyleNormal); continue; }
+		par.Range.Font.Reset();                             // fuente/color del manual
+		var nivel = nivelBase ? nivelBase + 1 + titulos[i].nv - minimo : 0;
+		if (nivel >= 1 && nivel <= 3) par.Style = doc.Styles(wdStyleHeading[nivel]);
+		else { par.Style = doc.Styles(wdStyleNormal); par.Range.Font.Bold = true; }
+	}
+}
+
+// Número escrito a mano al principio de un título ("3.1 Texto", "2. Texto")
+function quitarNumeroEscrito(par) {
+	var m = /^[ \t]*\d+(\.\d+)*\.?[ \t]+/.exec("" + par.Range.Text);
+	if (!m) return;
+	var r = par.Range;
+	r.SetRange(r.Start, r.Start + m[0].length);
+	r.Delete();
 }
 
 function insertarImagenDiagrama(dia) {
@@ -621,7 +659,7 @@ function escribirCapitulo(cap, def, nombreApp) {
 		if (b.tipo == "texto") texto(b.texto.replace(/\{APLICACION\}/g, nombreApp));
 		else if (b.tipo == "titulo") titulo(b.texto, b.nivel);
 		else if (b.tipo == "notas") { var nt = textoPlano(pkg.Notes); if (nt) texto(nt); }
-		else if (b.tipo == "documento") { var rtf = documentoEnlazado(pkg.Element); if (rtf) insertarRtf(rtf); }
+		else if (b.tipo == "documento") { var rtf = documentoEnlazado(pkg.Element); if (rtf) insertarRtf(rtf, def.titulo ? def.nivel : 0); }
 		else if (b.tipo == "diagramas") {
 			var ds = diagramasDe(pkg);
 			for (var d = 0; d < ds.length; d++) {
