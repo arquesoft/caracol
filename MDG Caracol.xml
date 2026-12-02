@@ -1,5 +1,5 @@
 <?xml  version='1.0' encoding='windows-1252' ?>
-<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.2" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
+<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.3" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
 AAAAAAAAAAAAwMDAwMDAwMDAwMDAuLKwo4qBlGdSi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sc
 i0sco4qBvr29wMDAwMDAwMDAvr29mnZni0sci0sci0sci0sci0sci0sci0sc
@@ -19,7 +19,7 @@ vr29wMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sci0sco4qB
 vr29wMDAwMDAwMDAwMDAwMDAwMDAuLKwo4qBlGdTi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDA
 </Image></Icon><UMLProfiles><UMLProfile profiletype="uml2">
-	<Documentation id="8D3948E715" name="Caracol" version="1.2" notes="Caracol"/>
+	<Documentation id="8D3948E715" name="Caracol" version="1.3" notes="Caracol"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Aplicación" metatype="Aplicación" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -365,4 +365,4 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 		<ViewDefinitions/>
 		<Metamodel/>
 	</Content>
-</UMLProfile></UIToolboxes><TaggedValueTypes><RefData version="1.0" exporter="EA.25"><DataSet name="Property Types" table="t_propertytypes" filter="Property='#Property#'"><DataRow><Column name="Property" value="Categoría Aplicación"/><Column name="Description" value="Lista"/><Column name="Notes" value="Type=Enum;&#xD;&#xA;Values=IT,Analítica;"/></DataRow></DataSet></RefData></TaggedValueTypes></MDG.Technology>
+</UMLProfile></UIToolboxes></MDG.Technology>
