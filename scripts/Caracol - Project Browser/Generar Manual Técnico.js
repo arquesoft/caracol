@@ -491,7 +491,7 @@ function construirEncabezado(sec) {
 	celdaLogo.VerticalAlignment = wdCellAlignVerticalCenter;
 	celdaLogo.Range.ParagraphFormat.Alignment = 1;
 	if (LOGO_BASE64) {
-		var ruta = archivoTemp(".img");
+		var ruta = archivoTemp(LOGO_BASE64.indexOf("/9j/") == 0 ? ".jpg" : ".png");   // Word necesita la extensión correcta
 		guardarBase64(ruta, LOGO_BASE64);
 		try {
 			var img = finCelda(celdaLogo).InlineShapes.AddPicture(ruta, false, true);
