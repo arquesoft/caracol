@@ -385,6 +385,12 @@ function OnProjectBrowserScript() {
         return;
     }
 
+    generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, false);
+}
+
+// Genera (o regenera) el diagrama de un objeto ya validado.
+// lote = true: no abre el diagrama ni refresca el navegador (lo usa "Generar trazabilidad en lote").
+function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
     var nombreObj = raizEl.Name;
     var raiz = "" + raizEl.ElementID;
     out(">>> Trazabilidad de " + (esApp ? "la aplicación" : "el servidor") + " '" + nombreObj + "'");
@@ -513,9 +519,12 @@ function OnProjectBrowserScript() {
 
     diag.DiagramObjects.Refresh();
     duenno.Refresh();
-    Repository.RefreshModelView(esApp ? raizPkg.PackageID : raizEl.PackageID);
-    Repository.OpenDiagram(diag.DiagramID);
+    if (!lote) {
+        Repository.RefreshModelView(esApp ? raizPkg.PackageID : raizEl.PackageID);
+        Repository.OpenDiagram(diag.DiagramID);
+    }
     out(">>> Listo: '" + diag.Name + "' con " + colocados + " elementos conectados y " + grupo.length + " en el recuadro de despliegue.");
 }
 
-OnProjectBrowserScript();
+// Si lo incluye el script en lote (que define esModoLote), no se ejecuta sobre la seleccion.
+if (typeof esModoLote != "function") OnProjectBrowserScript();
