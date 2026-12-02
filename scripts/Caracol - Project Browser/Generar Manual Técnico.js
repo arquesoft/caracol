@@ -7,42 +7,62 @@
  *
  * Descripción:
  *   Se ejecuta (clic derecho > Specialize > Scripts) sobre una Aplicación (paquete con
- *   estereotipo "Aplicación"). Arma en Word el Manual Técnico de la aplicación, igual al que
- *   genera EA con su master document "Generación de Documento - Manual Técnico", y lo guarda
- *   en el escritorio como .docx y .pdf.
+ *   estereotipo "Aplicación") o sobre cualquiera de sus carpetas. Arma en Word el Manual
+ *   Técnico de la aplicación y lo guarda en el escritorio como .docx y .pdf.
+ *   No usa master documents, model documents ni plantillas RTF de EA.
  *
  * Cómo funciona:
- *   1. Lee el master document de la aplicación (paquete con estereotipo "master document").
- *      Sus model documents, en el orden del navegador, son los capítulos. Cada model document
- *      dice qué plantilla RTF usa (tagged value RTFTemplate) y sobre qué paquete (su atributo).
- *   2. Cada plantilla RTF se traduce a "bloques" en CAPITULOS (más abajo). Si una plantilla no
- *      está en CAPITULOS, se usa CAPITULO_GENERICO.
- *   3. Un capítulo se omite si su paquete ya no existe o (con OMITIR_VACIOS) si no tiene nada
- *      que mostrar. La numeración (1, 1.1, 1.1.1) la pone Word con estilos de título, así que
- *      siempre queda consecutiva aunque se borren capítulos.
- *   4. El encabezado y el pie de página se toman de la plantilla RTF del master document
- *      (logo, tablas y textos), y el campo {ReportFilenameShort} se reemplaza por el nombre
- *      del archivo. La tabla de contenido se inserta después del capítulo marcado con
- *      tablaContenidoDespues (Control de Cambios).
+ *   1. CAPITULOS (más abajo) es la lista ordenada de capítulos. Cada uno dice de qué carpeta
+ *      de la aplicación sale ("Proceso de Negocio" encuentra "Proceso de Negocio" o
+ *      "Proceso de Negocio - <Aplicación>", sin importar mayúsculas ni tildes; "" = el paquete
+ *      de la aplicación) y qué muestra (bloques).
+ *   2. Las carpetas de la aplicación que no están en CAPITULOS se agregan al final con el
+ *      formato de CAPITULO_GENERICO (si INCLUIR_OTRAS_CARPETAS = true).
+ *   3. Un capítulo se omite si la aplicación no tiene su carpeta o (con OMITIR_VACIOS) si no
+ *      tiene nada que mostrar. La numeración (1, 1.1, 1.1.1) la pone Word con estilos de
+ *      título, así que siempre queda consecutiva aunque falten capítulos.
+ *   4. El encabezado y el pie de página están definidos en este script (ENCABEZADO, PIE_TEXTO,
+ *      funciones construirEncabezado y construirPie). El logo está en el script
+ *      "Caracol - Normal / Logo Manual Técnico" (LOGO_BASE64). La tabla de contenido se
+ *      inserta después del capítulo marcado con tablaContenidoDespues (Control de Cambios).
+ *   5. Las imágenes de los diagramas se insertan como EMF (vectoriales), igual que en los
+ *      documentos que genera EA: no se pixelan al hacer zoom.
  *
  * Para cambiar el documento: editar CAPITULOS (títulos, niveles, bloques) o la configuración.
  */
 
 // ===================================================================== Configuración
 var ESTEREOTIPO_APLICACION = "Aplicación";
-var ESTEREOTIPO_MASTER = "master document";
-var ESTEREOTIPO_MODELDOC = "model document";
+var INCLUIR_OTRAS_CARPETAS = true;  // carpetas que no están en CAPITULOS: al final, con formato genérico
+var ESTEREOTIPOS_EXCLUIDOS = ["master document", "model document"];   // carpetas que nunca son capítulos
 
 var OMITIR_VACIOS = true;          // omitir capítulos sin contenido (además de los que no tienen paquete)
 var GENERAR_PDF = true;            // además del .docx, exportar a PDF
 var CARPETA_SALIDA = "";           // "" = escritorio del usuario
 var TITULO_TABLA_CONTENIDO = "TABLA DE CONTENIDO";
 var NIVELES_TABLA_CONTENIDO = 3;
-var FORMATO_IMAGEN = ".png";       // imágenes de diagramas
+var FORMATO_IMAGEN = ".emf";       // imágenes de diagramas: ".emf" vectorial (no se pixela), ".png" mapa de bits
 
-// Márgenes de página en cm. null = los que trae la plantilla del master document.
-// Ejemplo: { superior: 2, inferior: 2, izquierda: 2.5, derecha: 2 }
-var MARGENES = null;
+// Página A4. Márgenes en cm (los de las plantillas RTF de Caracol)
+var MARGENES = { superior: 1.27, inferior: 1.27, izquierda: 1.9, derecha: 1.9 };
+
+// Encabezado y pie de página (los arman construirEncabezado y construirPie)
+//   Encabezado: tabla de 3 columnas
+//   | logo | titulo                | datos[0] |
+//   |      | subtitulo             | datos[1] |
+//   |      |                       | datos[2] |
+var ENCABEZADO = {
+	titulo: "MANUAL TÉCNICO",
+	subtitulo: "MACROPROCESO CICLO DE VIDA DE APLICACIONES",
+	datos: ["Código Documento: GTI-CVA-003", "Vigencia desde: 01/02/2021", "Versión 4.0"],
+	anchos: [22, 48, 30],          // % del ancho útil de cada columna
+	logoAltoCm: 1.5,               // alto del logo
+	tamTitulo: 12, tamTexto: 9     // puntos
+};
+var PIE_TEXTO = "Documento: {ARCHIVO}";   // {ARCHIVO} = nombre del archivo generado; a la derecha va "Página X de Y"
+var TAM_PIE = 8;
+// Logo del encabezado: LOGO_BASE64 (imagen PNG o JPG en base64) está en este otro script
+!INC Caracol - Normal.Logo Manual Técnico
 
 // Apariencia (tomada de las plantillas RTF de Caracol)
 var FUENTE_TITULOS = "Trebuchet MS";
@@ -60,7 +80,9 @@ var COLOR_BORDES_TABLA = [142, 170, 219];
 var TIPOS_IGNORADOS = { "Note": true, "Text": true, "Boundary": true, "Constraint": true };
 
 /*
- * Capítulos, por nombre de plantilla RTF del model document.
+ * Capítulos del manual, en orden.
+ *   nombre   : (opcional) nombre del capítulo en la salida del script; si falta se usa titulo.
+ *   carpeta  : carpeta de la aplicación de donde sale el capítulo ("" = el paquete de la aplicación).
  *   titulo   : texto del título (vacío = sin título). nivel: 1, 2 o 3. sinNumero: título sin numerar.
  *   padre    : {titulo, nivel} que debe preceder al capítulo (se agrega si no está ya abierto).
  *   bloques  : lo que se escribe, en orden. Tipos:
@@ -73,68 +95,69 @@ var TIPOS_IGNORADOS = { "Note": true, "Text": true, "Boundary": true, "Constrain
  *   tablaContenidoDespues: true para insertar la tabla de contenido después del capítulo.
  *   nuncaOmitir: true para escribirlo aunque esté vacío.
  */
-var CAPITULOS = {
-	"Manual Técnico - Control de Cambios": {
-		titulo: "", bloques: [{ tipo: "documento" }], tablaContenidoDespues: true, nuncaOmitir: true
+var CAPITULOS = [
+	{
+		nombre: "Control de Cambios", carpeta: "", titulo: "", bloques: [{ tipo: "documento" }], tablaContenidoDespues: true, nuncaOmitir: true
 	},
-	"Manual Técnico - Propósito": {
-		titulo: "PROPÓSITO", nivel: 1, nuncaOmitir: true,
+	{
+		carpeta: "", titulo: "PROPÓSITO", nivel: 1, nuncaOmitir: true,
 		bloques: [{ tipo: "texto", texto: "Este documento tiene como propósito visualizar cada uno de los componentes técnicos que hacen parte de la aplicación {APLICACION}." }]
 	},
-	"Manual Técnico - Proceso de Negocio": {
-		titulo: "PROCESO DE NEGOCIO INVOLUCRADO", nivel: 1, bloques: [{ tipo: "documento" }]
+	{
+		carpeta: "Proceso de Negocio", titulo: "PROCESO DE NEGOCIO INVOLUCRADO", nivel: 1, bloques: [{ tipo: "documento" }]
 	},
-	"Manual Técnico - Modelo de Datos": {
-		titulo: "MODELO DE DATOS", nivel: 1,
+	{
+		carpeta: "Modelo de Datos", titulo: "MODELO DE DATOS", nivel: 1,
 		bloques: [{ tipo: "notas" },
 			{ tipo: "titulo", texto: "Modelo Entidad Relación", nivel: 2 },
 			{ tipo: "diagramas", tituloDiagrama: 3, imagen: true }]
 	},
-	"Manual Técnico - Definición de Tablas": {
-		titulo: "Definición de las tablas", nivel: 2, padre: { titulo: "MODELO DE DATOS", nivel: 1 },
+	{
+		carpeta: "Modelo de Datos", titulo: "Definición de las tablas", nivel: 2, padre: { titulo: "MODELO DE DATOS", nivel: 1 },
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 3, imagen: false,
 			tabla: [{ titulo: "Tabla", campo: "Name", ancho: 35 }, { titulo: "Descripción", campo: "Notes", ancho: 65 }] }]
 	},
-	"Manual Técnico - Aplicación": {
-		titulo: "APLICACIÓN", nivel: 1, nuncaOmitir: true, bloques: [{ tipo: "notas" }]
+	{
+		carpeta: "", titulo: "APLICACIÓN", nivel: 1, nuncaOmitir: true, bloques: [{ tipo: "notas" }]
 	},
-	"Manual Técnico - Diagrama de Componentes": {
-		titulo: "Diagrama de componentes", nivel: 2, padre: { titulo: "APLICACIÓN", nivel: 1 },
+	{
+		carpeta: "Diagrama de Componentes", titulo: "Diagrama de componentes", nivel: 2, padre: { titulo: "APLICACIÓN", nivel: 1 },
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: true }]
 	},
-	"Manual Técnico - Diagrama de Despliegue": {
-		titulo: "Diagrama de despliegue", nivel: 2, padre: { titulo: "APLICACIÓN", nivel: 1 },
+	{
+		carpeta: "Diagrama de Despliegue", titulo: "Diagrama de despliegue", nivel: 2, padre: { titulo: "APLICACIÓN", nivel: 1 },
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: true }]
 	},
-	"Manual Técnico - Inventario de Proyectos": {
-		titulo: "Proyectos", nivel: 3, padre: { titulo: "Inventario de la solución", nivel: 2 },
+	{
+		carpeta: "Inventario de Proyectos", titulo: "Proyectos", nivel: 3, padre: { titulo: "Inventario de la solución", nivel: 2 },
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: false,
 			tabla: [{ titulo: "Nombre", campo: "Name", ancho: 28 }, { titulo: "Tipo", campo: "tag:Tipo de Componente", ancho: 22 },
 				{ titulo: "Descripción", campo: "Notes", ancho: 50 }] }]
 	},
-	"Manual Técnico - Inventario Servicios": {
-		titulo: "Servicios", nivel: 3, padre: { titulo: "Inventario de la solución", nivel: 2 },
+	{
+		carpeta: "Inventario de Servicios", titulo: "Servicios", nivel: 3, padre: { titulo: "Inventario de la solución", nivel: 2 },
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: false,
 			tabla: [{ titulo: "Nombre", campo: "Name", ancho: 28 }, { titulo: "Tipo", campo: "", ancho: 22 },
 				{ titulo: "Descripción", campo: "", ancho: 50 }] }]
 	},
-	"Manual Técnico - Interfaces y Servicios": {
-		titulo: "INTERFACES Y SERVICIOS", nivel: 1,
+	{
+		carpeta: "Interfaces y Servicios", titulo: "INTERFACES Y SERVICIOS", nivel: 1,
 		bloques: [{ tipo: "diagramas", tituloDiagrama: 0, imagen: false,
 			tabla: [{ titulo: "Nombre", campo: "Name", ancho: 22 }, { titulo: "Tipo", campo: "tag:Petición HTTP", ancho: 22 },
 				{ titulo: "Descripción Detallada", campo: "Notes", ancho: 56 }] }]
 	},
-	"Manual Técnico - Proceso de instalación": {
-		titulo: "PROCESO DE INSTALACIÓN", nivel: 1, bloques: [{ tipo: "documento" }]
+	{
+		carpeta: "Proceso de instalación", titulo: "PROCESO DE INSTALACIÓN", nivel: 1, bloques: [{ tipo: "documento" }]
 	},
-	"Manual Técnico - Consideraciones especiales": {
-		titulo: "CONSIDERACIONES ESPECIALES", nivel: 1, bloques: [{ tipo: "documento" }]
+	{
+		carpeta: "Consideraciones especiales", titulo: "CONSIDERACIONES ESPECIALES", nivel: 1, bloques: [{ tipo: "documento" }]
 	},
-	"Manual Técnico - Respaldo": {
-		titulo: "RESPALDO DE LA APLICACIÓN", nivel: 1, bloques: [{ tipo: "documento" }]
+	{
+		carpeta: "Respaldo de la Aplicación", titulo: "RESPALDO DE LA APLICACIÓN", nivel: 1, bloques: [{ tipo: "documento" }]
 	}
-};
-// Para plantillas que no estén en CAPITULOS: título = nombre del model document en mayúsculas
+];
+
+// Para carpetas de la aplicación que no estén en CAPITULOS: título = nombre de la carpeta en mayúsculas
 var CAPITULO_GENERICO = {
 	nivel: 1,
 	bloques: [{ tipo: "notas" }, { tipo: "documento" }, { tipo: "diagramas", tituloDiagrama: 2, imagen: true }]
@@ -147,6 +170,7 @@ var wdFormatDocumentDefault = 16, wdExportFormatPDF = 17, wdAlertsNone = 0;
 var wdStyleNormal = -1, wdStyleHeading = [0, -2, -3, -4];
 var wdHeaderFooterPrimary = 1, wdListNumberStyleArabic = 0, wdTrailingTab = 0;
 var wdAutoFitWindow = 2, wdCellAlignVerticalCenter = 1;
+var wdPaperA4 = 7, wdCharacter = 1, wdFieldPage = 33, wdFieldNumPages = 26;
 
 // ===================================================================== Utilidades
 var FSO = new ActiveXObject("Scripting.FileSystemObject");
@@ -226,23 +250,6 @@ function guardarBase64(ruta, b64) {
 
 var contadorTemp = 0;
 function archivoTemp(ext) { contadorTemp++; return TEMP + "\\t" + contadorTemp + ext; }
-
-// RTF de una plantilla de documentos de EA (solo SQL Server): se descomprime en el servidor
-function rtfDePlantilla(nombre) {
-	var n = nombre.replace(/'/g, "''");
-	var b = "CAST(BinContent AS varbinary(max))";
-	var off = "31 + CAST(SUBSTRING(" + b + ",27,1) AS int) + 256*CAST(SUBSTRING(" + b + ",28,1) AS int) + CAST(SUBSTRING(" + b + ",29,1) AS int) + 256*CAST(SUBSTRING(" + b + ",30,1) AS int)";
-	var csize = "CAST(SUBSTRING(" + b + ",19,1) AS bigint) + 256*CAST(SUBSTRING(" + b + ",20,1) AS bigint) + 65536*CAST(SUBSTRING(" + b + ",21,1) AS bigint) + 16777216*CAST(SUBSTRING(" + b + ",22,1) AS bigint)";
-	var q = "SELECT REPLACE(REPLACE(SUBSTRING(d.u, CHARINDEX('bin.base64', d.u) + 12, CHARINDEX('</SSDocument.Document>', d.u) - CHARINDEX('bin.base64', d.u) - 12), CHAR(10), ''), CHAR(13), '') AS b64 " +
-		"FROM (SELECT CAST(DECOMPRESS(0x1F8B08000000000000FF + SUBSTRING(" + b + ", " + off + ", " + csize + ") + SUBSTRING(" + b + ",15,4) + SUBSTRING(" + b + ",23,4)) AS nvarchar(max)) AS u " +
-		"FROM t_document WHERE DocName = '" + n + "' AND DocType = 'SSDOCSTYLE') d";
-	var filas = [];
-	try { filas = sql(q); } catch (e) { filas = []; }
-	if (!filas.length || !filas[0].b64) return "";
-	var ruta = archivoTemp(".rtf");
-	guardarBase64(ruta, filas[0].b64);
-	return ruta;
-}
 
 function valorTag(el, nombre) {
 	try {
@@ -440,79 +447,152 @@ function ajustarPagina() {
 	altoUtil = (ps.PageHeight - ps.TopMargin - ps.BottomMargin) * 0.8;
 }
 
-function reemplazarEnRango(rango, buscar, poner) {
-	var f = rango.Find;
-	f.ClearFormatting();
-	f.Replacement.ClearFormatting();
-	f.Execute(buscar, false, false, false, false, false, true, wdFindStop, false, poner, wdReplaceAll);
+function finCelda(celda) {
+	var r = celda.Range;
+	r.MoveEnd(wdCharacter, -1);    // sin la marca de fin de celda
+	r.Collapse(wdCollapseEnd);
+	return r;
 }
 
-function prepararEncabezadoPie(nombreArchivo) {
-	for (var s = 1; s <= doc.Sections.Count; s++) {
-		var sec = doc.Sections(s);
-		var rangos = [sec.Headers(wdHeaderFooterPrimary).Range, sec.Footers(wdHeaderFooterPrimary).Range];
-		for (var k = 0; k < rangos.length; k++) {
-			var rg = rangos[k];
-			for (var i = rg.Fields.Count; i >= 1; i--) {
-				var fld = rg.Fields(i);
-				if (("" + fld.Code.Text).indexOf("ReportFilenameShort") >= 0) fld.Unlink();
-			}
-			reemplazarEnRango(rg, "{ReportFilenameShort}", nombreArchivo);
-			reemplazarEnRango(rg, "«ReportFilenameShort»", nombreArchivo);
-			reemplazarEnRango(rg, "ReportFilenameShort", nombreArchivo);
-		}
+function textoCelda(celda, texto, negrita, tam, alineacion) {
+	celda.Range.Text = texto;
+	celda.Range.Font.Bold = negrita ? true : false;
+	celda.Range.Font.Size = tam;
+	celda.Range.ParagraphFormat.Alignment = alineacion;   // 0 izquierda, 1 centro, 2 derecha
+	celda.VerticalAlignment = wdCellAlignVerticalCenter;
+}
+
+function tablaEn(rango, filas, columnas, anchos) {
+	var t = rango.Tables.Add(rango, filas, columnas);
+	t.Range.Font.Name = FUENTE_TABLAS;
+	t.Range.ParagraphFormat.SpaceBefore = 0;
+	t.Range.ParagraphFormat.SpaceAfter = 0;
+	for (var c = 0; c < columnas; c++) {
+		t.Columns(c + 1).PreferredWidthType = 3;            // puntos
+		t.Columns(c + 1).PreferredWidth = anchoUtil * anchos[c] / 100;
 	}
+	return t;
 }
 
-// Documento nuevo con el encabezado/pie de la plantilla del master document
-function crearDocumento(plantillaMaster) {
-	var rtf = plantillaMaster ? rtfDePlantilla(plantillaMaster) : "";
-	if (rtf) {
-		doc = word.Documents.Open(rtf, false, false, false);
-		doc.Content.Delete();
-	} else {
-		if (plantillaMaster) avisos.push("No se pudo leer la plantilla '" + plantillaMaster + "': el documento queda sin el encabezado y pie de la plantilla.");
-		doc = word.Documents.Add();
-		var ps = doc.Sections(1).PageSetup;
-		ps.PaperSize = 7;                                   // A4
-		var pie = doc.Sections(1).Footers(wdHeaderFooterPrimary).Range;
-		pie.Text = "Documento: ReportFilenameShort\tPágina ";
-		pie.Collapse(wdCollapseEnd);
-		pie.Fields.Add(pie, 33);                            // PAGE
+// Encabezado: tabla con logo, título, subtítulo y datos del documento (ver ENCABEZADO)
+function construirEncabezado(sec) {
+	var enc = sec.Headers(wdHeaderFooterPrimary);
+	enc.Range.Text = "";
+	var t = tablaEn(enc.Range, 3, 3, ENCABEZADO.anchos);
+	t.Borders.Enable = true;
+	t.Borders.OutsideColor = rgb(COLOR_BORDES_TABLA);
+	t.Borders.InsideColor = rgb(COLOR_BORDES_TABLA);
+	textoCelda(t.Cell(1, 2), ENCABEZADO.titulo, true, ENCABEZADO.tamTitulo, 1);
+	textoCelda(t.Cell(2, 2), ENCABEZADO.subtitulo, true, ENCABEZADO.tamTexto, 1);
+	for (var i = 0; i < 3; i++) textoCelda(t.Cell(i + 1, 3), ENCABEZADO.datos[i] || "", false, ENCABEZADO.tamTexto, 0);
+	t.Cell(2, 2).Merge(t.Cell(3, 2));
+	t.Cell(1, 1).Merge(t.Cell(3, 1));
+	var celdaLogo = t.Cell(1, 1);
+	celdaLogo.VerticalAlignment = wdCellAlignVerticalCenter;
+	celdaLogo.Range.ParagraphFormat.Alignment = 1;
+	if (LOGO_BASE64) {
+		var ruta = archivoTemp(".img");
+		guardarBase64(ruta, LOGO_BASE64);
+		try {
+			var img = finCelda(celdaLogo).InlineShapes.AddPicture(ruta, false, true);
+			img.LockAspectRatio = -1;
+			img.Height = cm(ENCABEZADO.logoAltoCm);
+			var maxAncho = anchoUtil * ENCABEZADO.anchos[0] / 100 - cm(0.4);
+			if (img.Width > maxAncho) img.Width = maxAncho;
+		} catch (e) { avisos.push("No se pudo insertar el logo del encabezado: " + (e.message || e)); }
 	}
+	// párrafo vacío que Word deja después de la tabla: lo más pequeño posible
+	var ultimo = enc.Range.Paragraphs.Last.Range;
+	ultimo.Font.Size = 2;
+	ultimo.ParagraphFormat.SpaceAfter = 0;
 }
 
-// ===================================================================== Lectura del master document
-function buscarMaster(appPkg) {
+// Pie: "Documento: <archivo>" a la izquierda y "Página X de Y" a la derecha
+function construirPie(sec, nombreArchivo) {
+	var pie = sec.Footers(wdHeaderFooterPrimary);
+	pie.Range.Text = "";
+	var t = tablaEn(pie.Range, 1, 2, [70, 30]);
+	t.Borders.Enable = false;
+	textoCelda(t.Cell(1, 1), PIE_TEXTO.replace("{ARCHIVO}", nombreArchivo), false, TAM_PIE, 0);
+	var c = t.Cell(1, 2);
+	textoCelda(c, "Página ", false, TAM_PIE, 2);
+	doc.Fields.Add(finCelda(c), wdFieldPage);
+	finCelda(c).InsertAfter(" de ");
+	doc.Fields.Add(finCelda(c), wdFieldNumPages);
+	t.Range.Font.Size = TAM_PIE;
+	t.Range.Font.Name = FUENTE_TABLAS;
+}
+
+// Documento nuevo A4 con encabezado y pie
+function crearDocumento(nombreArchivo) {
+	doc = word.Documents.Add();
+	var ps = doc.Sections(1).PageSetup;
+	ps.PaperSize = wdPaperA4;
+	ps.PageWidth = cm(21);
+	ps.PageHeight = cm(29.7);
+	ajustarPagina();
+	construirEncabezado(doc.Sections(1));
+	construirPie(doc.Sections(1), nombreArchivo);
+}
+
+// ===================================================================== Capítulos de la aplicación
+// Texto en minúsculas, sin tildes y sin espacios repetidos, para comparar nombres de carpetas
+function clave(texto) {
+	var de = "áéíóúüñàèìòù", a = "aeiouunaeiou", t = ("" + texto).toLowerCase(), r = "";
+	for (var i = 0; i < t.length; i++) {
+		var k = de.indexOf(t.charAt(i));
+		r += k >= 0 ? a.charAt(k) : t.charAt(i);
+	}
+	return r.replace(/\s+/g, " ").replace(/^ | $/g, "");
+}
+
+// Nombre de la carpeta sin el sufijo " - <Aplicación>"
+function sinSufijo(nombre, nombreApp) {
+	var suf = " - " + nombreApp;
+	return clave(nombre).length > suf.length && clave(nombre).substr(clave(nombre).length - suf.length) == clave(suf)
+		? nombre.substr(0, nombre.length - suf.length) : nombre;
+}
+
+// Carpeta hija de la aplicación llamada "<nombre>" o "<nombre> - <lo que sea>"
+function buscarCarpeta(appPkg, nombre) {
+	var k = clave(nombre);
 	for (var i = 0; i < appPkg.Packages.Count; i++) {
 		var p = appPkg.Packages.GetAt(i);
-		if (p.Element && tieneEstereotipo(p.Element, ESTEREOTIPO_MASTER)) return p;
+		var n = clave(p.Name);
+		if (n == k || n.indexOf(k + " -") == 0) return p;
 	}
 	return null;
 }
 
-function leerCapitulos(master) {
-	var lista = [];
-	for (var i = 0; i < master.Elements.Count; i++) {
-		var el = master.Elements.GetAt(i);
-		if (!tieneEstereotipo(el, ESTEREOTIPO_MODELDOC)) continue;
-		var plantilla = valorTag(el, "RTFTemplate");
-		var paquete = null;
-		for (var a = 0; a < el.Attributes.Count; a++) {
-			var at = el.Attributes.GetAt(a);
-			var oid = parseInt(at.ClassifierID, 10);
-			if (oid > 0) {
-				var obj = null;
-				try { obj = Repository.GetElementByID(oid); } catch (e) { obj = null; }
-				if (obj && obj.Type == "Package") {
-					try { paquete = Repository.GetPackageByGuid(obj.ElementGUID); } catch (e2) { paquete = null; }
-				}
-			}
-			if (paquete) break;
-		}
-		lista.push({ nombre: el.Name, orden: el.TreePos, plantilla: plantilla, paquete: paquete });
+function excluida(pkg) {
+	if (!pkg.Element) return false;
+	for (var i = 0; i < ESTEREOTIPOS_EXCLUIDOS.length; i++)
+		if (tieneEstereotipo(pkg.Element, ESTEREOTIPOS_EXCLUIDOS[i])) return true;
+	return false;
+}
+
+// Lista de capítulos: los de CAPITULOS en su orden y luego las demás carpetas de la aplicación
+function leerCapitulos(appPkg) {
+	var lista = [], usadas = {};
+	for (var i = 0; i < CAPITULOS.length; i++) {
+		var def = CAPITULOS[i];
+		var pkg = def.carpeta ? buscarCarpeta(appPkg, def.carpeta) : appPkg;
+		if (pkg) usadas[pkg.PackageGUID] = true;
+		lista.push({ nombre: def.nombre || def.titulo || def.carpeta, paquete: pkg, def: def });
 	}
-	lista.sort(function (a, b) { return a.orden - b.orden; });
+	if (!INCLUIR_OTRAS_CARPETAS) return lista;
+	var otras = [];
+	for (var j = 0; j < appPkg.Packages.Count; j++) {
+		var p = appPkg.Packages.GetAt(j);
+		if (!usadas[p.PackageGUID] && !excluida(p)) otras.push(p);
+	}
+	otras.sort(function (a, b) { return (a.TreePos - b.TreePos) || (a.Name < b.Name ? -1 : 1); });
+	for (var o = 0; o < otras.length; o++) {
+		var nombre = sinSufijo(otras[o].Name, appPkg.Name);
+		lista.push({ nombre: nombre, paquete: otras[o],
+			def: { titulo: nombre.toUpperCase(), nivel: CAPITULO_GENERICO.nivel, bloques: CAPITULO_GENERICO.bloques } });
+		avisos.push("La carpeta '" + otras[o].Name + "' no está en CAPITULOS: se agregó al final con el formato genérico.");
+	}
 	return lista;
 }
 
@@ -575,34 +655,24 @@ function OnProjectBrowserScript() {
 	Repository.EnsureOutputVisible("Script");
 	Repository.ClearOutput("Script");
 
-	// 1. Aplicación seleccionada (o su master document)
+	// 1. Aplicación seleccionada (o la aplicación de la carpeta seleccionada)
 	var appPkg = null;
 	if (Repository.GetTreeSelectedItemType() == otPackage) appPkg = Repository.GetTreeSelectedPackage();
-	if (appPkg && appPkg.Element && tieneEstereotipo(appPkg.Element, ESTEREOTIPO_MASTER) && appPkg.ParentID)
-		appPkg = Repository.GetPackageByID(appPkg.ParentID);
-	if (!appPkg || !appPkg.Element || !tieneEstereotipo(appPkg.Element, ESTEREOTIPO_APLICACION)) {
+	while (appPkg && !(appPkg.Element && tieneEstereotipo(appPkg.Element, ESTEREOTIPO_APLICACION)))
+		appPkg = appPkg.ParentID ? Repository.GetPackageByID(appPkg.ParentID) : null;
+	if (!appPkg) {
 		Session.Prompt("Este script se ejecuta sobre una Aplicación (paquete con estereotipo '" + ESTEREOTIPO_APLICACION +
-			"'). Seleccione la aplicación en el navegador y vuelva a ejecutarlo.", 1);
+			"') o una de sus carpetas. Seleccione la aplicación en el navegador y vuelva a ejecutarlo.", 1);
 		return;
 	}
 	var nombreApp = appPkg.Name;
-	var master = buscarMaster(appPkg);
-	if (!master) {
-		Session.Prompt("La aplicación '" + nombreApp + "' no tiene un paquete con estereotipo '" + ESTEREOTIPO_MASTER + "'.", 1);
-		return;
-	}
-	out(">>> Manual Técnico de '" + nombreApp + "' (master document: " + master.Name + ")");
+	out(">>> Manual Técnico de '" + nombreApp + "'");
 
 	// 2. Capítulos a escribir
-	var capitulos = leerCapitulos(master), plan = [];
+	var capitulos = leerCapitulos(appPkg), plan = [];
 	for (var i = 0; i < capitulos.length; i++) {
-		var cap = capitulos[i];
-		var def = CAPITULOS[cap.plantilla];
-		if (!def) {
-			def = { titulo: cap.nombre.toUpperCase(), nivel: CAPITULO_GENERICO.nivel, bloques: CAPITULO_GENERICO.bloques };
-			avisos.push("La plantilla '" + cap.plantilla + "' de '" + cap.nombre + "' no está en CAPITULOS: se usa el formato genérico.");
-		}
-		if (!cap.paquete) { out("  - " + cap.nombre + ": se omite (el paquete ya no existe)"); continue; }
+		var cap = capitulos[i], def = cap.def;
+		if (!cap.paquete) { out("  - " + cap.nombre + ": se omite (la aplicación no tiene la carpeta '" + def.carpeta + "')"); continue; }
 		if (OMITIR_VACIOS && !def.nuncaOmitir && !tieneContenido(cap, def)) { out("  - " + cap.nombre + ": se omite (sin contenido)"); continue; }
 		plan.push({ cap: cap, def: def });
 		out("  + " + cap.nombre);
@@ -616,15 +686,12 @@ function OnProjectBrowserScript() {
 	TEMP = FSO.GetSpecialFolder(2) + "\\ManualTecnico_" + new Date().getTime();
 	FSO.CreateFolder(TEMP);
 
-	var plantillaMaster = master.Element ? valorTag(master.Element, "RTFTemplate") : "";
 	word = new ActiveXObject("Word.Application");
 	word.Visible = false;
 	word.DisplayAlerts = wdAlertsNone;
 	try {
-		crearDocumento(plantillaMaster);
-		ajustarPagina();
+		crearDocumento(nombreArchivo);
 		configurarEstilos();
-		prepararEncabezadoPie(nombreArchivo);
 
 		var tocHecha = false;
 		for (var k = 0; k < plan.length; k++) {
