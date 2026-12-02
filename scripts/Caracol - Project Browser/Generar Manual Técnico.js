@@ -8,7 +8,8 @@
  * Descripción:
  *   Se ejecuta (clic derecho > Specialize > Scripts) sobre una Aplicación (paquete con
  *   estereotipo "Aplicación") o sobre cualquiera de sus carpetas. Arma en Word el Manual
- *   Técnico de la aplicación y lo guarda en el escritorio como .docx y .pdf.
+ *   Técnico de la aplicación sin mostrar Word, lo guarda en el escritorio como PDF (y .docx si
+ *   GENERAR_WORD = true) y abre el PDF al terminar.
  *   No usa master documents, model documents ni plantillas RTF de EA.
  *
  * Cómo funciona:
@@ -37,7 +38,9 @@ var INCLUIR_OTRAS_CARPETAS = true;  // carpetas que no están en CAPITULOS: al f
 var ESTEREOTIPOS_EXCLUIDOS = ["master document", "model document"];   // carpetas que nunca son capítulos
 
 var OMITIR_VACIOS = true;          // omitir capítulos sin contenido (además de los que no tienen paquete)
-var GENERAR_PDF = true;            // además del .docx, exportar a PDF
+var GENERAR_PDF = true;            // generar el PDF
+var GENERAR_WORD = false;          // guardar también el .docx (Word nunca se muestra en pantalla)
+var ABRIR_AL_TERMINAR = true;      // abrir el resultado (PDF, o el .docx si no hay PDF) con el programa predeterminado
 var CARPETA_SALIDA = "";           // "" = escritorio del usuario
 var TITULO_TABLA_CONTENIDO = "TABLA DE CONTENIDO";
 var NIVELES_TABLA_CONTENIDO = 3;
@@ -166,7 +169,7 @@ var CAPITULO_GENERICO = {
 // ===================================================================== Constantes EA / Word
 var otPackage = 5;
 var wdCollapseEnd = 0, wdReplaceAll = 2, wdFindStop = 0, wdPageBreak = 7, wdLineBreak = 6;
-var wdFormatDocumentDefault = 16, wdExportFormatPDF = 17, wdAlertsNone = 0;
+var wdFormatDocumentDefault = 16, wdExportFormatPDF = 17, wdAlertsNone = 0, wdDoNotSaveChanges = 0;
 var wdStyleNormal = -1, wdStyleHeading = [0, -2, -3, -4];
 var wdHeaderFooterPrimary = 1, wdListNumberStyleArabic = 0, wdTrailingTab = 0;
 var wdAutoFitWindow = 2, wdCellAlignVerticalCenter = 1;
@@ -732,7 +735,9 @@ function OnProjectBrowserScript() {
 	// 3. Word
 	var carpeta = CARPETA_SALIDA || new ActiveXObject("WScript.Shell").SpecialFolders("Desktop");
 	var base = carpeta + "\\Manual Técnico - " + limpiarNombre(nombreApp) + " - " + fechaArchivo();
-	var nombreArchivo = FSO.GetFileName(base + ".docx");
+	if (!GENERAR_PDF && !GENERAR_WORD) GENERAR_PDF = true;
+	var rutaFinal = base + (GENERAR_PDF ? ".pdf" : ".docx");
+	var nombreArchivo = FSO.GetFileName(rutaFinal);         // el que aparece en el pie de página
 	TEMP = FSO.GetSpecialFolder(2) + "\\ManualTecnico_" + new Date().getTime();
 	FSO.CreateFolder(TEMP);
 
@@ -759,8 +764,10 @@ function OnProjectBrowserScript() {
 		if (doc.TablesOfContents.Count) doc.TablesOfContents(1).Update();
 		doc.Fields.Update();
 
-		doc.SaveAs2(base + ".docx", wdFormatDocumentDefault);
-		out("  Guardado: " + base + ".docx");
+		if (GENERAR_WORD) {
+			doc.SaveAs2(base + ".docx", wdFormatDocumentDefault);
+			out("  Guardado: " + base + ".docx");
+		}
 		if (GENERAR_PDF) {
 			doc.ExportAsFixedFormat(base + ".pdf", wdExportFormatPDF, false);
 			out("  Guardado: " + base + ".pdf");
@@ -769,12 +776,18 @@ function OnProjectBrowserScript() {
 		out("ERROR: " + (e.message || e.description || e));
 		avisos.push("La generación se detuvo por un error: " + (e.message || e.description || e));
 	} finally {
-		word.Visible = true;
-		try { if (doc) doc.Activate(); } catch (e3) { }
+		// Word se cierra sin mostrarse y sin guardar nada más
+		try { if (doc) doc.Close(wdDoNotSaveChanges); } catch (e3) { }
+		try { word.Quit(wdDoNotSaveChanges); } catch (e5) { }
+		doc = null; word = null;
 		try { FSO.DeleteFolder(TEMP, true); } catch (e4) { }
 	}
 	for (var w = 0; w < avisos.length; w++) out("  Aviso: " + avisos[w]);
 	out(">>> Listo: " + plan.length + " capítulos.");
+	if (ABRIR_AL_TERMINAR && FSO.FileExists(rutaFinal)) {
+		try { new ActiveXObject("WScript.Shell").Run("\"" + rutaFinal + "\"", 1, false); }
+		catch (e6) { out("  No se pudo abrir " + rutaFinal + ": " + (e6.message || e6)); }
+	}
 }
 
 OnProjectBrowserScript();
