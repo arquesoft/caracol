@@ -1,6 +1,7 @@
 """Rebuild 'MDG Caracol.xml' from MTS.mts + profile/toolbox XMLs, same layout as EA's MTS wizard.
 Usage: python3 build_mdg.py <carpeta> <salida> [version]
-The <Icon> block (bitmap) is reused from the existing MDG file in <carpeta>."""
+The <Icon> block (bitmap) is reused from the existing MDG file in <carpeta>.
+If 'Tagged Value Types.xml' exists in <carpeta>, its <TaggedValueTypes> block is added after the toolboxes."""
 import sys, re, os
 base, out = sys.argv[1], sys.argv[2]
 version = sys.argv[3] if len(sys.argv) > 3 else None
@@ -22,6 +23,8 @@ x += icon
 x += '<UMLProfiles>' + ''.join(body(f) for f in files('Profiles')) + '</UMLProfiles>'
 x += '<DiagramProfile>' + ''.join(body(f) for f in files('DiagramProfile')) + '</DiagramProfile>'
 x += '<UIToolboxes>' + ''.join(body(f) for f in files('UIToolboxes')) + '</UIToolboxes>'
+if os.path.exists(os.path.join(base, 'Tagged Value Types.xml')):
+    x += body('Tagged Value Types.xml')   # <TaggedValueTypes><RefData>... (tipos de tagged value del modelo)
 x += '</MDG.Technology>'
 open(out, 'wb').write(x.encode('cp1252'))
 print('ok', out, len(x))
