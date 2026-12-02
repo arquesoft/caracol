@@ -395,9 +395,12 @@ function quitarNumeroEscrito(par) {
 
 function insertarImagenDiagrama(dia) {
 	var ruta = archivoTemp(FORMATO_IMAGEN);
+	var yaAbierto = false;
+	try { yaAbierto = Repository.IsTabOpen(dia.Name) > 0; } catch (e0) { yaAbierto = true; }
 	try {
 		Repository.GetProjectInterface().PutDiagramImageToFile(dia.DiagramGUID, ruta, 1);
 	} catch (e) { avisos.push("No se pudo exportar el diagrama '" + dia.Name + "'"); return; }
+	if (!yaAbierto) { try { Repository.CloseDiagram(dia.DiagramID); } catch (e1) { } }   // EA abre el diagrama al exportarlo
 	if (!FSO.FileExists(ruta)) { avisos.push("No se pudo exportar el diagrama '" + dia.Name + "'"); return; }
 	var r = parrafoNuevo();
 	r.ParagraphFormat.Alignment = 1;
@@ -531,20 +534,22 @@ function construirEncabezado(sec) {
 	if (LOGO_BASE64) {
 		var ruta = archivoTemp(LOGO_BASE64.indexOf("/9j/") == 0 ? ".jpg" : ".png");   // Word necesita la extensión correcta
 		guardarBase64(ruta, LOGO_BASE64);
-		var img = null;
-		try { img = finCelda(celdaLogo).InlineShapes.AddPicture(ruta, false, true); }
-		catch (e) { avisos.push("No se pudo insertar el logo del encabezado: " + (e.message || e)); }
-		if (img) {
-			try {
-				// tamaño proporcional calculado aquí (LockAspectRatio falla en el encabezado)
-				var proporcion = img.Width / img.Height;
-				var alto = cm(ENCABEZADO.logoAltoCm);
-				var maxAncho = anchoUtil * ENCABEZADO.anchos[0] / 100 - cm(0.4);
-				if (alto * proporcion > maxAncho) alto = maxAncho / proporcion;
-				img.Height = alto;
-				img.Width = alto * proporcion;
-			} catch (e2) { avisos.push("No se pudo ajustar el tamaño del logo: " + (e2.message || e2)); }
-		}
+		try {
+			// En el encabezado Word no deja cambiar el tamaño de la imagen ("Command failed"):
+			// se inserta y se ajusta al final del cuerpo y luego se pasa a la celda.
+			var temp = doc.Content;
+			temp.Collapse(wdCollapseEnd);
+			var img = temp.InlineShapes.AddPicture(ruta, false, true);
+			var proporcion = img.Width / img.Height;
+			var alto = cm(ENCABEZADO.logoAltoCm);
+			var maxAncho = anchoUtil * ENCABEZADO.anchos[0] / 100 - cm(0.4);
+			if (alto * proporcion > maxAncho) alto = maxAncho / proporcion;
+			img.Height = alto;
+			img.Width = alto * proporcion;
+			var rImg = img.Range;
+			finCelda(celdaLogo).FormattedText = rImg.FormattedText;
+			rImg.Delete();
+		} catch (e) { avisos.push("No se pudo insertar el logo del encabezado: " + (e.message || e)); }
 	}
 	// párrafo vacío que Word deja después de la tabla: lo más pequeño posible
 	var ultimo = enc.Range.Paragraphs.Last.Range;
