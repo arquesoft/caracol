@@ -23,9 +23,17 @@
  *       ✔ Hecha     -> al menos un diagrama de la sección tiene objetos
  *       ◐ Pendiente -> el paquete existe pero sus diagramas están vacíos
  *   - Sección de DOCUMENTO (en la plantilla no trae diagrama):
- *       ✔ Hecha     -> el documento enlazado o las notas del paquete tienen texto
- *                      propio (MIN_PALABRAS_NUEVAS palabras que no están en la
- *                      plantilla), o imágenes nuevas, o un diagrama con objetos
+ *       ✔ Hecha     -> se cumple alguna de estas condiciones:
+ *                      a) se borró la instrucción de la plantilla (su primer
+ *                         párrafo, p. ej. "Diligencie esta sección...") y hay al
+ *                         menos MIN_PALABRAS_SIN_INSTRUCCION palabras propias;
+ *                      b) hay al menos MIN_PALABRAS_NUEVAS palabras propias,
+ *                         aunque la instrucción siga ahí;
+ *                      c) hay imágenes nuevas o un diagrama con objetos.
+ *                      "Palabras propias" = palabras que no están en el texto de
+ *                      la plantilla ni en el nombre de la aplicación.
+ *                      MIN_POR_SECCION permite exigir más en secciones de texto
+ *                      libre (p. ej. Proceso de Negocio).
  *       ◐ Pendiente -> el paquete existe pero sigue con el texto de la plantilla
  *   - ✖ No existe   -> la aplicación no tiene el paquete de esa sección
  *
@@ -43,7 +51,11 @@ var ESTEREOTIPOS_SECCION_EXCLUIDOS = ["master document"];   // Generación de Do
 var SECCIONES_EXCLUIDAS = ["Funcionalidades", "Consideraciones especiales"];   // no hacen parte del avance
 var TAG_RESPONSABLE = "Propietario Técnico Principal";
 var SIN_RESPONSABLE = "(sin asignar)";
-var MIN_PALABRAS_NUEVAS = 8;
+var MIN_PALABRAS_NUEVAS = 5;              // regla b: palabras propias suficientes aunque quede la instrucción
+var MIN_PALABRAS_SIN_INSTRUCCION = 3;     // regla a: si se borró la instrucción de la plantilla
+var MIN_POR_SECCION = {                   // secciones de texto libre: exigen más palabras (aplica a las reglas a y b)
+	"Proceso de Negocio": 8
+};
 var NOMBRE_ARCHIVO  = "Avance_Aplicaciones_Caracol";
 
 var ST_NO = 0, ST_PEND = 1, ST_OK = 2;
@@ -212,6 +224,16 @@ function leerDocumento(pkg) {
 	return res;
 }
 
+// Primer párrafo no vacío del texto (normalizado): la instrucción que trae la plantilla
+function primerParrafo(texto) {
+	var lineas = ("" + texto).split(/\n/);
+	for (var i = 0; i < lineas.length; i++) {
+		var l = norm(lineas[i]);
+		if (l.length >= 15) return l;
+	}
+	return "";
+}
+
 function conjuntoPalabras(texto, conjunto) {
 	if (!conjunto) conjunto = {};
 	var arr = norm(texto).split(/[^a-z0-9]+/);
@@ -257,6 +279,8 @@ function leerPlantilla(pkgPlantilla) {
 			clave: norm(p.Name),
 			tipo: med.diagramas > 0 ? "Diagrama" : "Documento",
 			base: base,
+			instruccion: primerParrafo(doc.texto),
+			minimo: MIN_POR_SECCION.hasOwnProperty(p.Name) ? MIN_POR_SECCION[p.Name] : 0,
 			imagenPlantilla: doc.imagen,
 			hechas: 0, pendientes: 0, faltantes: 0
 		});
@@ -281,7 +305,10 @@ function evaluarAplicacion(appPkg, secciones, detalle) {
 			} else {
 				var doc = leerDocumento(pkg);
 				nuevas = palabrasNuevas(doc.texto, sec.base, extra);
-				ok = nuevas >= MIN_PALABRAS_NUEVAS || (doc.imagen && !sec.imagenPlantilla) || med.objetos > 0;
+				var sinInstr = sec.instruccion != "" && norm(doc.texto).indexOf(sec.instruccion) < 0;
+				ok = nuevas >= Math.max(MIN_PALABRAS_NUEVAS, sec.minimo) ||
+					(sinInstr && nuevas >= Math.max(MIN_PALABRAS_SIN_INSTRUCCION, sec.minimo)) ||
+					(doc.imagen && !sec.imagenPlantilla) || med.objetos > 0;
 			}
 			st = ok ? ST_OK : ST_PEND;
 		}
@@ -445,7 +472,7 @@ function hojaAvance(ws, filas, secciones, subt) {
 		ws.Cells(rl, 2).Value = "Leyenda";
 		ws.Cells(rl, 2).Font.Bold = true;
 		var ley = [
-			[ST_OK,   "Hecha: el diagrama tiene objetos / el documento tiene contenido propio"],
+			[ST_OK,   "Hecha: el diagrama tiene objetos / el documento tiene contenido propio (se borró la instrucción de la plantilla y hay " + MIN_PALABRAS_SIN_INSTRUCCION + "+ palabras propias, o hay " + MIN_PALABRAS_NUEVAS + "+ palabras propias)"],
 			[ST_PEND, "Pendiente: el paquete existe pero está vacío o con el texto de la plantilla"],
 			[ST_NO,   "No existe: la aplicación no tiene el paquete de esta sección"]
 		];
