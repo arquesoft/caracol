@@ -44,11 +44,17 @@
    "name": "Arquesoft",
    "notes": "<Group Type=\"NORMAL\" Notes=\"\"/>",
    "type": "NORMAL"
+  },
+  "{FAFE053E-784E-49BC-BF5C-0E40792152AD}": {
+   "folder": "Caracol",
+   "name": "Caracol",
+   "notes": "<Group Type=\"NORMAL\" Notes=\"\"/>",
+   "type": "NORMAL"
   }
  },
  "hash_mode": "utf16le",
  "last_pull": "2026-11-20T23:40:57",
- "last_push": "2026-12-02T21:14:56",
+ "last_push": "2026-12-11T17:55:44",
  "scripts": {
   "{1A75C1B9-9B85-4f86-821B-58AA3B2E4B08}": {
    "group": "{05B192DD-0EB9-4106-9E71-2EB49FC5E4EE}",
@@ -58,6 +64,24 @@
    "notes": "<Script Name=\"Migrar Servicios\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Arquesoft Admin/Migrar Servicios.js",
    "sha": "5FA885054498A8AADF15A2F2E9CD88A487AD541FBB4DBD2B33A6A125B0391419"
+  },
+  "{2C790493-FC81-413A-A45F-2F20F3A59F8A}": {
+   "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
+   "hash": "30E0B5955546E207884C951ED72AE5281CE02DC9268D866E8A8EA01679EAA1B3",
+   "lang": "JScript",
+   "name": "Paso a producción de la aplicación",
+   "notes": "<Script Name=\"Paso a producción de la aplicación\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol - Project Browser/Paso a producción de la aplicación.js",
+   "sha": "903EEB9408DCD9801BE26AF50E8964AFE1363ABB54394B11076D5401CBC0FD72"
+  },
+  "{47E829E4-E13E-4645-BC68-23940793CBEE}": {
+   "group": "{FAFE053E-784E-49BC-BF5C-0E40792152AD}",
+   "hash": "D1195ACA17F8B8BE99E7CFBD05A4E215B9ADD34B155717520B30D093F8A32DF6",
+   "lang": "JScript",
+   "name": "Caracol-Versionamiento-Lib",
+   "notes": "<Script Name=\"Caracol-Versionamiento-Lib\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol/Caracol-Versionamiento-Lib.js",
+   "sha": "4266CB0E5B1D2C413E949632E1B7BE50C26C73830EF84D7C06B17F5C6F9E819F"
   },
   "{53BBC5E7-CE6A-4471-AC14-41B36E078D29}": {
    "group": "{ECB802B3-E11B-4e1a-8A64-82CC966EF439}",
@@ -122,6 +146,15 @@
    "path": "Arquesoft - Project Browser/Mover elementos de acuerdo a paquete.js",
    "sha": "D8B48191EB9D7923BD2075871579C03A0231BCF132F45D2A61505D678BA695ED"
   },
+  "{B94024CE-7282-47A1-BE2E-5636B858F034}": {
+   "group": "{FAFE053E-784E-49BC-BF5C-0E40792152AD}",
+   "hash": "080C9A6FCF5C85E5DEADA81846D7D7BD71C7C06E46C0E914B8B335E627776667",
+   "lang": "JScript",
+   "name": "Caracol-Constantes",
+   "notes": "<Script Name=\"Caracol-Constantes\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol/Caracol-Constantes.js",
+   "sha": "FF325903A6BC5C125C5740AA99DD88BF17DCEC0138D386DA61004E7CB4F86632"
+  },
   "{BB99F9F7-FB91-467F-9DC8-CA0A9D567953}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
    "hash": "FBDA0B277E74B429DB6A2013BA60C43DC0FD006B8B99408A457E44F274278739",
@@ -130,6 +163,15 @@
    "notes": "<Script Name=\"Generar Manual Técnico\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Project Browser/Generar Manual Técnico.js",
    "sha": "43D995C152E728CC08FE8A4B4F3AA4E9A1229914AC40C262EA52C0C0F43BEA61"
+  },
+  "{E3D95681-CE19-4344-8B0B-2765ED849E41}": {
+   "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
+   "hash": "689D3795D7C6645BFE14069B6501BEE3993A09ACAE83518F7C21F01D2FDE456C",
+   "lang": "JScript",
+   "name": "Hacer versión editable de la aplicación",
+   "notes": "<Script Name=\"Hacer versión editable de la aplicación\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol - Project Browser/Hacer versión editable de la aplicación.js",
+   "sha": "539E6D57B89A62C6972DC7D4CCC498EB77614AFEDA80DD8631018011C8DF6A4F"
   },
   "{EB28C3B4-0292-4DB0-9715-4D9835D26AD0}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
