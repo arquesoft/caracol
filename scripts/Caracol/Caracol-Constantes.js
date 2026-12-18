@@ -21,7 +21,11 @@ var GUID_PAQUETE_SERVICIOS                 = "{77690D42-FC30-488c-BE0D-1F197520A
 var GUID_PAQUETE_SERVICIOS_NUBE            = "{DC8346B0-5D3A-4138-919B-5ABE9C6A544D}"; // Capa de Aplicaciones › Servicios Nube
 var GUID_PAQUETE_BASES_DATOS               = "{0153DBD7-F519-44eb-A751-AE49F71A82F7}"; // Capa de Datos › Bases de Datos
 var GUID_PAQUETE_SERVIDORES                = "{81BDAD3B-E107-4eea-9C89-15BAC55F42EC}"; // Capa de Infraestructura › Servidores
-// Histórico (versiones que salen de producción; nunca se borran)
+// Histórico: versiones que salen de producción (nunca se borran). Raíz "Histórico" del modelo.
+// Mientras el GUID esté vacío, la carpeta se busca por la ruta (desde la raíz).
+var GUID_PAQUETE_HISTORICO_APLICACIONES    = "";                                        // Histórico › Capa de Aplicaciones › Aplicaciones
+var RUTA_PAQUETE_HISTORICO_APLICACIONES    = "Histórico/Capa de Aplicaciones/Aplicaciones";
+// Papelera: lo que se descarta (p. ej. copias incompletas de una versión editable)
 var GUID_PAQUETE_PAPELERA_APLICACIONES     = "{BD605C31-A2F7-42e9-A47D-EC1C972017FE}"; // Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones
 // Plantilla de la que se crean las aplicaciones nuevas
 var GUID_PAQUETE_PLANTILLA_APLICACION     = "{A3F0D075-91F3-42f1-B4C1-69BB272997D8}"; // Proyectos › Plantillas › Aplicación

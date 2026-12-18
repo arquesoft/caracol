@@ -21,6 +21,10 @@
  *   4. Marca el original con "Versión en edición" = GUID de la copia, y la copia con
  *      "Versión productiva origen" = GUID del original y el "Mapa de versión" (equivalencias),
  *      que usa después "Paso a producción de la aplicación".
+ *
+ * Caídas de la VPN: el original del AS-IS solo se marca en el último paso. Si la ejecución se
+ * corta antes, al volver a ejecutar el script detecta la copia incompleta, la mueve a la
+ * Papelera de Reciclaje (no se borra) y crea la versión editable de nuevo.
  */
 
 function main() {
@@ -55,20 +59,39 @@ function main() {
 		}
 		avisoObsoleto = "El tag '" + TAG_VERSION_EN_EDICION + "' apuntaba a una versión que ya no está en En curso; se reemplaza.";
 	}
+	// Copias incompletas de una ejecución anterior que no terminó
+	var restos = vCopiasIncompletas(pkg, idEnCurso, guidEdicion), esResto = {};
+	for (var r = 0; r < restos.length; r++) esResto[restos[r]] = true;
+	var idPapelera = vIdPorGuid(GUID_PAQUETE_PAPELERA_APLICACIONES);
+	if (restos.length && !idPapelera) {
+		Session.Prompt("Hay copias incompletas de '" + pkg.Name + "' pero no se encontró la carpeta Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones. Revise Caracol-Constantes.", promptOK);
+		return;
+	}
+
 	var homonimo = vHomonimoEn(idEnCurso, pkg.Name, null);
-	if (homonimo) {
+	if (homonimo && !esResto[homonimo]) {
 		Session.Prompt("Ya existe en " + vRuta(idEnCurso) + " una aplicación llamada '" + V_PKG[homonimo].name + "' que no está enlazada con esta.\n\n" +
 			"Resuelva ese caso a mano antes de crear la versión editable.", promptOK);
 		return;
 	}
 
-	if (Session.Prompt("Se va a crear una versión editable de '" + pkg.Name + "' en " + vRuta(idEnCurso) + ".\n\n" +
+	if (restos.length) {
+		var lista = "";
+		for (var q = 0; q < restos.length; q++) lista += "\n  - " + vRuta(restos[q]);
+		if (Session.Prompt("Se encontraron copias incompletas de '" + pkg.Name + "' de una ejecución anterior que no terminó " +
+			"(por ejemplo, porque se cayó la VPN):" + lista + "\n\n" +
+			"Se moverán a la Papelera de Reciclaje (no se borran) y se creará la versión editable de nuevo en " + vRuta(idEnCurso) + ". ¿Continuar?", promptYESNO) != resultYes) return;
+	} else if (Session.Prompt("Se va a crear una versión editable de '" + pkg.Name + "' en " + vRuta(idEnCurso) + ".\n\n" +
 		"Mientras esa versión exista, no se podrá crear otra. ¿Continuar?", promptYESNO) != resultYes) return;
 
 	startScript("Hacer versión editable de la aplicación");
 	vLog("Aplicación: " + vRuta(pid));
 	if (avisoObsoleto != "") vLog("  " + V_WARN + " " + avisoObsoleto);
 	try {
+		if (restos.length) {
+			vLog("Moviendo copias incompletas a la Papelera de Reciclaje...");
+			vArchivarCopiasIncompletas(restos, idPapelera);
+		}
 		var copia = vClonarAplicacion(pkg);
 		vLog("");
 		vLog(V_CHECK + " Versión editable creada: " + vRuta(String(copia.PackageID)));
@@ -77,6 +100,8 @@ function main() {
 		Session.Prompt("Versión editable creada en " + vRuta(String(copia.PackageID)) + ".\n\nRevise la salida del script para el detalle.", promptOK);
 	} catch (e) {
 		vLog(V_CROSS + " Error: " + e.message);
+		vLog("   El original del AS-IS no quedó marcado. Si se cayó la conexión, vuelva a ejecutar el script cuando vuelva:");
+		vLog("   detecta la copia incompleta, la mueve a la Papelera de Reciclaje y empieza de nuevo.");
 		endScript();
 		Session.Prompt("Ocurrió un error creando la versión editable. Revise la salida del script.", promptOK);
 	}

@@ -23,11 +23,18 @@
  *        mueve la aplicación a Capa de Aplicaciones › Aplicaciones (IT) o Aplicaciones Analítica,
  *        según el tag "Categoría Aplicación". Si allá ya hay una con el mismo nombre, se bloquea.
  *   2b. Escenario normal (viene de "Hacer versión editable de la aplicación"):
- *        - En los diagramas de fuera de la aplicación, cambia la versión vieja por la nueva.
- *        - Conectores de la versión vieja hacia afuera: si la nueva ya tiene su copia, se borran;
+ *        - En los diagramas de fuera de la aplicación, cambia la aplicación vieja por la nueva.
+ *        - Conectores de la aplicación vieja hacia afuera: si la nueva ya tiene su copia, se borran;
  *          si no, se pasan a la nueva.
- *        - La versión vieja va a Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones
+ *        - Solo se reemplaza la aplicación: los componentes de la versión vieja no se tocan.
+ *        - La versión vieja va a Histórico › Capa de Aplicaciones › Aplicaciones
  *          y la nueva queda en su lugar.
+ *
+ * Caídas de la VPN: después de validar, todos los cambios se arman primero y se aplican en UNA
+ * transacción SQL (como en Claro Datos). Si la conexión se cae a mitad, SQL Server revierte todo,
+ * la aplicación sigue en En curso y el script se puede volver a ejecutar. Lo único que se hace
+ * antes, por API, es crear las carpetas de destino que falten y los tags vacíos; en un reintento
+ * se reutilizan.
  */
 
 function main() {
@@ -43,13 +50,13 @@ function main() {
 	var pid = String(pkg.PackageID);
 	var idEnCurso = vIdPorGuid(GUID_PAQUETE_PROYECTOS_EN_CURSO);
 	var idIT = vIdPorGuid(GUID_PAQUETE_APLICACIONES_IT), idAna = vIdPorGuid(GUID_PAQUETE_APLICACIONES_ANALITICA);
-	var idPapelera = vIdPorGuid(GUID_PAQUETE_PAPELERA_APLICACIONES);
+	var idHistorico = vIdHistorico();
 	if (V_PKG[pid].par != idEnCurso) {
 		Session.Prompt("Este script se ejecuta sobre una aplicación de " + vRuta(idEnCurso) + ".\n\n'" + pkg.Name + "' está en " + vRuta(V_PKG[pid].par) + ".", promptOK);
 		return;
 	}
-	if (!idPapelera) {
-		Session.Prompt("No se encontró la carpeta de histórico (Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones). Revise Caracol-Constantes.", promptOK);
+	if (!idHistorico && vTag(pkg.Element, TAG_VERSION_ORIGEN) != "") { // solo hace falta si hay versión anterior
+		Session.Prompt("No se encontró la carpeta " + RUTA_PAQUETE_HISTORICO_APLICACIONES.replace(/\//g, " › ") + ", donde quedan las versiones anteriores. Créela o revise Caracol-Constantes.", promptOK);
 		return;
 	}
 
@@ -104,42 +111,64 @@ function main() {
 	vLog("  Escenario: " + (anterior ? "reemplazo de " + vRuta(String(anterior.PackageID)) : "inicial (no hay versión en el AS-IS)") + ".");
 
 	try {
-		// 1. Objetos externos al inventario
-		if (plan.acciones.length) {
-			vLog("Ubicando objetos en el inventario...");
-			vEjecutarIntegracion(plan);
-		}
-
-		var fecha = vFecha(), usuario = vUsuario();
+		// 1. Preparación por API (no cambia el significado del modelo; se puede repetir)
+		vPrepararIntegracion(plan);
+		vAsegurarTag(el, TAG_VERSION_ORIGEN);
+		vAsegurarTag(el, TAG_MAPA_VERSION);
+		vAsegurarTag(el, TAG_VERSION_EN_EDICION);
 		if (anterior) {
-			// 2b. Reemplazo de la versión anterior
-			var aid2 = String(anterior.PackageID);
-			var posAnterior = anterior.TreePos, padreAnterior = V_PKG[aid2].par;
-			vLog("Reemplazando la versión anterior en diagramas y conectores...");
-			var r = vReemplazarVersion(aid2, pid, mapa);
-			vLog("  Diagramas actualizados: " + r.diagramas + ". Conectores borrados (copias): " + r.conectoresBorrados +
-				", re-apuntados: " + r.conectoresReapuntados + ", en la versión archivada: " + r.conectoresQuedan + ".");
-
-			vSetTag(anterior.Element, TAG_VERSION_EN_EDICION, "", null);
-			vSetTag(anterior.Element, TAG_REEMPLAZADA_POR, pkg.PackageGUID, "Reemplazada el " + fecha + " por " + usuario);
-			vMoverPaquete(aid2, idPapelera, null);
-			vLog("  Versión anterior archivada en " + vRuta(aid2) + ".");
-
-			var destinoFinal = (destinoId == padreAnterior) ? padreAnterior : destinoId;
-			vMoverPaquete(pid, destinoFinal, destinoFinal == padreAnterior ? posAnterior : null);
-		} else {
-			// 2a. Escenario inicial
-			vMoverPaquete(pid, destinoId, null);
+			vAsegurarTag(anterior.Element, TAG_VERSION_EN_EDICION);
+			vAsegurarTag(anterior.Element, TAG_REEMPLAZADA_POR);
 		}
 
-		// 3. Limpieza de los tags de control en la nueva versión productiva
-		vSetTag(el, TAG_VERSION_ORIGEN, "", "");
-		vSetTag(el, TAG_MAPA_VERSION, "", "Pasó a producción el " + fecha + " por " + usuario);
-		vSetTag(el, TAG_VERSION_EN_EDICION, "", "");
+		// 2. Todos los cambios, como lista de sentencias (todavía no se escribe nada)
+		var sql = [];
+		if (plan.acciones.length) {
+			vLog("Objetos que se ubican en el inventario:");
+			vSqlIntegracion(plan, sql);
+		}
+		var fecha = vFecha(), usuario = vUsuario();
+		var elId = el.ElementID, posFinal = null, aid2 = null, r = null;
+		if (anterior) {
+			aid2 = String(anterior.PackageID);
+			if (String(destinoId) == String(V_PKG[aid2].par)) posFinal = anterior.TreePos;
+			vLog("Reemplazo de la aplicación anterior en diagramas y conectores de fuera:");
+			r = vReemplazarVersion(aid2, pid, mapa, sql);
+			vSqlTag(anterior.Element.ElementID, TAG_VERSION_EN_EDICION, "", null, sql);
+			vSqlTag(anterior.Element.ElementID, TAG_REEMPLAZADA_POR, pkg.PackageGUID, "Reemplazada el " + fecha + " por " + usuario, sql);
+			vSqlMoverPaquete(aid2, idHistorico, null, sql);
+		}
+		vSqlMoverPaquete(pid, destinoId, posFinal, sql);
+		vSqlTag(elId, TAG_VERSION_ORIGEN, "", "", sql);
+		vSqlTag(elId, TAG_MAPA_VERSION, "", "Pasó a producción el " + fecha + " por " + usuario, sql);
+		vSqlTag(elId, TAG_VERSION_EN_EDICION, "", "", sql);
+
+		// 3. Una sola transacción: o se aplica todo o nada
+		vLog("Aplicando " + sql.length + " cambios en una sola transacción...");
+		var errorBd = null;
+		try { vEjecutarTransaccion(sql); } catch (eBd) { errorBd = eBd.message; }
+
+		// 4. Verificación leyendo la base
+		var parN = vPadreEnBase(pid), parA = anterior ? vPadreEnBase(aid2) : null;
+		if (parN != String(destinoId) || (anterior && parA != String(idHistorico))) {
+			var nadaCambio = parN == String(idEnCurso) && (!anterior || parA == String(V_PKG[aid2].par));
+			vLog(V_CROSS + " La transacción no se aplicó" + (errorBd ? ": " + errorBd : "") + ".");
+			vLog(nadaCambio ? "   No se cambió nada. Cuando la conexión esté bien, vuelva a ejecutar el script."
+				: "   ATENCIÓN: el estado quedó distinto al esperado. Revise la aplicación antes de reintentar.");
+			endScript();
+			Session.Prompt("No se pasó a producción '" + pkg.Name + "'." + (nadaCambio ? " No se cambió nada; puede volver a ejecutar el script." : " Revise la salida del script."), promptOK);
+			return;
+		}
+		V_PKG[pid].par = String(destinoId);
+		if (anterior) V_PKG[aid2].par = String(idHistorico);
+		if (plan.acciones.length) vLog("  " + V_CHECK + " " + plan.acciones.length + " objeto(s) ubicados en el inventario.");
+		if (r) vLog("  " + V_CHECK + " Diagramas actualizados: " + r.diagramas + ". Conectores borrados (copias): " + r.conectoresBorrados +
+			", pasados a la versión nueva: " + r.conectoresReapuntados + ".");
+		if (anterior) vLog("  " + V_CHECK + " Versión anterior archivada en " + vRuta(aid2) + ".");
 
 		Repository.RefreshModelView(parseInt(idEnCurso, 10));
-		Repository.RefreshModelView(parseInt(V_PKG[pid].par, 10));
-		if (anterior) Repository.RefreshModelView(parseInt(idPapelera, 10));
+		Repository.RefreshModelView(parseInt(destinoId, 10));
+		if (anterior) Repository.RefreshModelView(parseInt(idHistorico, 10));
 
 		vLog("");
 		vLog(V_CHECK + " '" + pkg.Name + "' quedó en producción: " + vRuta(pid));
@@ -148,7 +177,8 @@ function main() {
 		Session.Prompt("'" + pkg.Name + "' quedó en producción en " + vRuta(V_PKG[pid].par) + ".\n\nRevise la salida del script para el detalle.", promptOK);
 	} catch (e) {
 		vLog(V_CROSS + " Error durante el paso a producción: " + e.message);
-		vLog("   Revise el estado de la aplicación: una parte de los cambios pudo quedar aplicada.");
+		vLog("   Si se cayó la conexión, la transacción se revierte sola. Cuando vuelva, ejecute de nuevo el script:");
+		vLog("   si la aplicación sigue en En curso, no se aplicó nada; si ya está en el AS-IS, el paso a producción sí quedó.");
 		endScript();
 		Session.Prompt("Ocurrió un error durante el paso a producción. Revise la salida del script.", promptOK);
 	}

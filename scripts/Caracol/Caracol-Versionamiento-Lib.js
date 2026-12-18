@@ -142,6 +142,19 @@ function vIdPorGuid(guid) {
 	return null;
 }
 
+// Carpeta Histórico › Capa de Aplicaciones › Aplicaciones (por GUID o, si está vacío, por ruta desde la raíz)
+function vIdHistorico() {
+	if (GUID_PAQUETE_HISTORICO_APLICACIONES != "") return vIdPorGuid(GUID_PAQUETE_HISTORICO_APLICACIONES);
+	var partes = String(RUTA_PAQUETE_HISTORICO_APLICACIONES).split("/");
+	var raices = V_HIJOS["0"] || [];
+	for (var i = 0; i < raices.length; i++) {
+		if (vNorm(V_PKG[raices[i]].name) != vNorm(partes[0])) continue;
+		var id = vBuscarRuta(raices[i], partes.slice(1).join("/"));
+		if (id) return id;
+	}
+	return null;
+}
+
 // Ids del paquete y de todos sus subpaquetes
 function vSubarbol(pid) {
 	var lista = [], pila = [String(pid)];
@@ -243,6 +256,92 @@ function vMoverPaquete(pkgId, nuevoPadreId, treePos) {
 }
 
 // ========================================================================================
+// Escritura en UNA transacción SQL (mismo patrón de Claro Datos, Datos-Lib.js):
+// primero se arma la lista de sentencias sin escribir nada y luego se envían juntas con
+// SET XACT_ABORT ON. Si la VPN o la base fallan a mitad, SQL Server revierte todo y el
+// modelo queda como estaba, así que el script se puede volver a ejecutar.
+// ========================================================================================
+function vN(s) { return "N'" + vSqlTexto(s == null ? "" : s) + "'"; }
+
+function vEnLotes(prefijo, ids, out) {
+	for (var i = 0; i < ids.length; i += V_LOTE) out.push(prefijo + " (" + ids.slice(i, i + V_LOTE).join(",") + ")");
+}
+
+function vEjecutarTransaccion(sentencias) {
+	if (!sentencias.length) return;
+	Repository.Execute("SET XACT_ABORT ON; BEGIN TRANSACTION; " + sentencias.join("; ") + "; COMMIT TRANSACTION;");
+}
+
+// Ids de los elementos incrustados (hijos, nietos...) de un elemento. Solo lectura.
+function vDescendientes(objId) {
+	var todos = [], frontera = [String(objId)];
+	while (frontera.length) {
+		var sig = [];
+		var f = vSqlLotes("SELECT Object_ID AS id FROM t_object WHERE ParentID IN ({IDS})", frontera);
+		for (var i = 0; i < f.length; i++) { sig.push(f[i].id); todos.push(f[i].id); }
+		frontera = sig;
+	}
+	return todos;
+}
+
+// Sentencias para mover un elemento con sus incrustados y los diagramas que cuelgan de ellos
+function vSqlMoverElemento(objId, pkgId, parentId, out) {
+	out.push("UPDATE t_object SET Package_ID = " + pkgId + ", ParentID = " + parentId + " WHERE Object_ID = " + objId);
+	var desc = vDescendientes(objId);
+	if (desc.length) vEnLotes("UPDATE t_object SET Package_ID = " + pkgId + " WHERE Object_ID IN", desc, out);
+	vEnLotes("UPDATE t_diagram SET Package_ID = " + pkgId + " WHERE ParentID IN", [String(objId)].concat(desc), out);
+}
+
+// Sentencias para mover un paquete (el paquete y su elemento, que vive en el paquete padre)
+function vSqlMoverPaquete(pkgId, nuevoPadreId, treePos, out) {
+	out.push("UPDATE t_package SET Parent_ID = " + nuevoPadreId + (treePos != null ? ", TreePos = " + treePos : "") + " WHERE Package_ID = " + pkgId);
+	out.push("UPDATE t_object SET Package_ID = " + nuevoPadreId + " WHERE ea_guid = '" + V_PKG[String(pkgId)].guid + "'");
+}
+
+// Sentencia para actualizar un tag. El tag debe existir antes (vAsegurarTag).
+function vSqlTag(objId, nombre, valor, notas, out) {
+	out.push("UPDATE t_objectproperties SET Value = " + vN(valor) + (notas != null ? ", Notes = " + vN(notas) : "") +
+		" WHERE Object_ID = " + objId + " AND Property = " + vN(nombre));
+}
+
+// Crea el tag vacío si no existe. No cambia el significado: vTag devuelve "" en ambos casos.
+function vAsegurarTag(el, nombre) {
+	for (var i = 0; i < el.TaggedValues.Count; i++) if (el.TaggedValues.GetAt(i).Name == nombre) return;
+	var t = el.TaggedValues.AddNew(nombre, "");
+	t.Value = "";
+	t.Update();
+	el.TaggedValues.Refresh();
+}
+
+// Sentencias para borrar un conector con todo lo suyo (mismo patrón de DIAN AsIsToBe)
+function vSqlBorrarConector(con, out) {
+	out.push("DELETE FROM t_diagramlinks WHERE ConnectorID = " + con.id);
+	out.push("DELETE FROM t_connectortag WHERE ElementID = " + con.id);
+	out.push("DELETE FROM t_connectorconstraint WHERE ConnectorID = " + con.id);
+	out.push("DELETE FROM t_roleconstraint WHERE ConnectorID = " + con.id);
+	out.push("DELETE FROM t_xref WHERE Client = '" + vSqlTexto(con.guid) + "'");
+	out.push("DELETE FROM t_connector WHERE Connector_ID = " + con.id);
+}
+
+// Padre de un paquete leído de la base (para verificar después de la transacción)
+function vPadreEnBase(pkgId) {
+	var f = vSql("SELECT Parent_ID AS par FROM t_package WHERE Package_ID = " + pkgId);
+	return f.length ? String(f[0].par) : null;
+}
+
+// Object_ID del elemento de un paquete
+function vIdObjetoPaquete(pkgId) {
+	var f = vSql("SELECT Object_ID AS id FROM t_object WHERE ea_guid = '" + V_PKG[String(pkgId)].guid + "'");
+	return f.length ? String(f[0].id) : null;
+}
+
+// Hijo directo con ese nombre (se reutiliza en un reintento) o uno nuevo
+function vCarpetaHija(padreId, nombre) {
+	var ya = vHomonimoEn(padreId, nombre, null);
+	return ya ? ya : vCrearPaquete(padreId, nombre);
+}
+
+// ========================================================================================
 // Mapa de versión (copia -> original) guardado en las notas del tag "Mapa de versión"
 //   Formato: una línea por objeto: "E;<guid copia>;<guid original>" o "C;<guid copia>;<guid original>"
 // ========================================================================================
@@ -324,6 +423,9 @@ function vClonarAplicacion(pkgOrig) {
 	vLog("  Copiando la aplicación (puede tardar)...");
 	var copia = pkgOrig.Clone();
 	copia = Repository.GetPackageByID(copia.PackageID);
+	// Marca inmediata: si la ejecución se corta desde aquí (p. ej. se cae la VPN), el reintento
+	// reconoce esta copia como incompleta y la manda a la Papelera antes de empezar de nuevo.
+	vSetTag(copia.Element, TAG_VERSION_ORIGEN, pkgOrig.PackageGUID, "Copia en proceso desde el " + vFecha() + ". Si quedó así, la ejecución no terminó.");
 	copia.ParentID = parseInt(enCursoId, 10);
 	copia.Update();
 
@@ -564,123 +666,95 @@ function vCatalogoExistente(idServidores, idServicios, idServiciosNube, idBases)
 	return cat;
 }
 
-// Ejecuta las acciones del plan (mover objetos al catálogo)
-function vEjecutarIntegracion(plan) {
-	var tocados = {}, creadas = {};
+// Preparación (antes de la transacción): crea por API las carpetas de destino que falten.
+// Si se repite después de una caída, reutiliza las que ya habían quedado creadas.
+function vPrepararIntegracion(plan) {
+	var creadas = {};
 	for (var i = 0; i < plan.acciones.length; i++) {
 		var a = plan.acciones[i];
-		var destino = a.destino;
-		if (a.crearPaquete) {
-			destino = vCrearPaquete(a.destino, a.crearPaquete);
-			a.paqueteCreado = destino;
-		}
-		if (a.destinoBdNueva) destino = a.destinoBdNueva.paqueteCreado;
-		if (!destino && a.destinoCrear) {
-			var claveCrear = a.destinoCrear.padre + "|" + a.destinoCrear.nombre;
-			if (!creadas[claveCrear]) {
-				creadas[claveCrear] = vCrearPaquete(a.destinoCrear.padre, a.destinoCrear.nombre);
-				vLog("    Se creó la carpeta de la base '" + a.destinoCrear.nombre + "' en " + vRuta(a.destinoCrear.padre) + ".");
+		if (a.crearPaquete) a.destinoFinal = vCarpetaHija(a.destino, a.crearPaquete);
+		else if (a.destino) a.destinoFinal = a.destino;
+		else if (a.destinoCrear) {
+			var clave = a.destinoCrear.padre + "|" + a.destinoCrear.nombre;
+			if (!creadas[clave]) {
+				creadas[clave] = vCarpetaHija(a.destinoCrear.padre, a.destinoCrear.nombre);
+				vLog("    Carpeta de la base '" + a.destinoCrear.nombre + "' lista en " + vRuta(a.destinoCrear.padre) + ".");
 			}
-			destino = creadas[claveCrear];
+			a.destinoFinal = creadas[clave];
 		}
-		vMoverElemento(a.id, destino, a.padre);
-		tocados[destino] = true;
-		vLog("    " + V_CHECK + " " + a.nombre + " -> " + vRuta(destino));
 	}
-	for (var p in tocados) if (tocados.hasOwnProperty(p)) Repository.RefreshModelView(parseInt(p, 10));
+	// Tablas y vistas de una base nueva de la misma aplicación: van a la carpeta de esa base
+	for (var j = 0; j < plan.acciones.length; j++)
+		if (plan.acciones[j].destinoBdNueva) plan.acciones[j].destinoFinal = plan.acciones[j].destinoBdNueva.destinoFinal;
+}
+
+// Sentencias para mover al catálogo los objetos del plan (no escribe nada)
+function vSqlIntegracion(plan, out) {
+	for (var i = 0; i < plan.acciones.length; i++) {
+		var a = plan.acciones[i];
+		vSqlMoverElemento(a.id, a.destinoFinal, a.padre, out);
+		vLog("    " + a.nombre + " -> " + vRuta(a.destinoFinal));
+	}
 }
 
 // ========================================================================================
 // Reemplazo de la versión anterior (diagramas y conectores)
 // ========================================================================================
-// mapa: lo leído de "Mapa de versión" (guid original -> guid copia)
-function vReemplazarVersion(appViejaId, appNuevaId, mapa) {
+// Solo se reemplaza la APLICACIÓN (el elemento del paquete «Aplicación»). Sus componentes no se
+// tocan: los diagramas y conectores de fuera que usan componentes de la versión anterior siguen
+// apuntando a ellos (decisión de Mauricio, 18-dic-2026).
+// mapa: lo leído de "Mapa de versión" (guid original -> guid copia). No escribe: deja las sentencias en out.
+function vReemplazarVersion(appViejaId, appNuevaId, mapa, out) {
 	var r = { diagramas: 0, quitadosDeDiagrama: 0, conectoresBorrados: 0, conectoresReapuntados: 0, conectoresQuedan: 0 };
+	var raizV = vIdObjetoPaquete(appViejaId), raizN = vIdObjetoPaquete(appNuevaId);
+	if (!raizV || !raizN) { vLog("    " + V_WARN + " No se encontró el elemento de una de las dos versiones; no se reemplaza nada."); return r; }
 	var pidsV = vSubarbol(appViejaId), pidsN = vSubarbol(appNuevaId);
-	var objsV = vObjetosDe(pidsV), objsN = vObjetosDe(pidsN);
-	var enV = vIndicePorId(objsV), enN = vIndicePorId(objsN);
 	var excluidos = {};
 	for (var i = 0; i < pidsV.length; i++) excluidos[pidsV[i]] = true;
 	for (var j = 0; j < pidsN.length; j++) excluidos[pidsN[j]] = true;
+	var enV = vIndicePorId(vObjetosDe(pidsV)), enN = vIndicePorId(vObjetosDe(pidsN));
 
-	// id viejo -> id nuevo, usando el mapa por GUID
-	var idPorGuidN = {};
-	for (var a = 0; a < objsN.length; a++) idPorGuidN[objsN[a].guid] = objsN[a].id;
-	var viejoANuevo = {};
-	for (var b = 0; b < objsV.length; b++) {
-		var gN = mapa.E[objsV[b].guid];
-		if (gN && idPorGuidN[gN]) viejoANuevo[objsV[b].id] = idPorGuidN[gN];
-	}
-	// La raíz siempre se empareja con la raíz
-	var raizV = null, raizN = null;
-	for (var c = 0; c < objsV.length; c++) if (objsV[c].guid == V_PKG[appViejaId].guid) raizV = objsV[c].id;
-	for (var d = 0; d < objsN.length; d++) if (objsN[d].guid == V_PKG[appNuevaId].guid) raizN = objsN[d].id;
-	if (raizV && raizN) viejoANuevo[raizV] = raizN;
-
-	// 1. Diagramas fuera de las dos versiones donde está pintada la versión vieja
-	var idsV = [];
-	for (var e = 0; e < objsV.length; e++) idsV.push(objsV[e].id);
-	var dobs = vSqlLotes("SELECT dob.Instance_ID AS inst, dob.Object_ID AS obj, dob.Diagram_ID AS diag, dia.Package_ID AS pkg, dia.Name AS dname " +
-		"FROM t_diagramobjects dob INNER JOIN t_diagram dia ON dia.Diagram_ID = dob.Diagram_ID WHERE dob.Object_ID IN ({IDS})", idsV);
-	var enDiagrama = {}, diagsTocados = {};
+	// 1. Diagramas de fuera de las dos versiones donde está la aplicación vieja
+	var dobs = vSql("SELECT dob.Instance_ID AS inst, dob.Diagram_ID AS diag, dia.Package_ID AS pkg, dia.Name AS dname " +
+		"FROM t_diagramobjects dob INNER JOIN t_diagram dia ON dia.Diagram_ID = dob.Diagram_ID WHERE dob.Object_ID = " + raizV);
+	var yaTieneNueva = {}, revisado = {};
 	for (var f = 0; f < dobs.length; f++) {
+		var dg = dobs[f].diag;
 		if (excluidos[dobs[f].pkg]) continue;
-		if (!enDiagrama[dobs[f].diag]) {
-			enDiagrama[dobs[f].diag] = {};
-			var ya = vSql("SELECT Object_ID AS obj FROM t_diagramobjects WHERE Diagram_ID = " + dobs[f].diag);
-			for (var y = 0; y < ya.length; y++) enDiagrama[dobs[f].diag][ya[y].obj] = true;
+		if (!revisado[dg]) {
+			revisado[dg] = true;
+			yaTieneNueva[dg] = vSql("SELECT Instance_ID AS inst FROM t_diagramobjects WHERE Diagram_ID = " + dg + " AND Object_ID = " + raizN).length > 0;
+			r.diagramas++;
+			vLog("    Diagrama: " + dobs[f].dname);
 		}
-		var nuevo = viejoANuevo[dobs[f].obj];
-		if (nuevo && !enDiagrama[dobs[f].diag][nuevo]) {
-			vExec("UPDATE t_diagramobjects SET Object_ID = " + nuevo + " WHERE Instance_ID = " + dobs[f].inst);
-			enDiagrama[dobs[f].diag][nuevo] = true;
+		if (!yaTieneNueva[dg]) {
+			out.push("UPDATE t_diagramobjects SET Object_ID = " + raizN + " WHERE Instance_ID = " + dobs[f].inst);
+			yaTieneNueva[dg] = true;
 		} else {
-			vExec("DELETE FROM t_diagramobjects WHERE Instance_ID = " + dobs[f].inst);
+			out.push("DELETE FROM t_diagramobjects WHERE Instance_ID = " + dobs[f].inst); // la nueva ya está pintada ahí
 			r.quitadosDeDiagrama++;
-			if (!nuevo) vLog("    " + V_WARN + " '" + enV[dobs[f].obj].name + "' ya no existe en la versión nueva: se quitó del diagrama '" + dobs[f].dname + "'.");
 		}
-		if (!diagsTocados[dobs[f].diag]) { diagsTocados[dobs[f].diag] = dobs[f].dname; r.diagramas++; }
 	}
-	for (var dg in diagsTocados) if (diagsTocados.hasOwnProperty(dg)) vLog("    Diagrama actualizado: " + diagsTocados[dg]);
 
-	// 2. Conectores de la versión vieja hacia afuera
-	var consV = vConectoresDe(idsV);
-	var copiasDe = {}; // guid conector original -> true si la versión nueva tiene su copia
-	for (var g in mapa.C) if (mapa.C.hasOwnProperty(g)) copiasDe[g] = mapa.C[g];
+	// 2. Conectores de la aplicación vieja hacia afuera
+	var consV = vConectoresDe([raizV]), consN = vConectoresDe([raizN]);
 	var existeConN = {};
-	var idsN = []; for (var k = 0; k < objsN.length; k++) idsN.push(objsN[k].id);
-	var consN = vConectoresDe(idsN);
 	for (var m = 0; m < consN.length; m++) existeConN[consN[m].guid] = true;
-
 	for (var n = 0; n < consV.length; n++) {
 		var con = consV[n];
-		var iniDentro = !!enV[con.ini], finDentro = !!enV[con.fin];
-		if (iniDentro && finDentro) continue; // interno de la versión vieja: se queda con ella
-		if (copiasDe[con.guid] && existeConN[copiasDe[con.guid]]) {
-			vBorrarConector(con);
+		var otro = (String(con.ini) == raizV) ? con.fin : con.ini;
+		if (enV[otro] || enN[otro]) continue; // conector interno: se queda con su versión
+		var copia = mapa.C[con.guid];
+		if (copia && existeConN[copia]) {
+			vSqlBorrarConector(con, out); // la versión nueva ya tiene su copia
 			r.conectoresBorrados++;
 			continue;
 		}
-		var extremoViejo = iniDentro ? con.ini : con.fin;
-		var nuevoExt = viejoANuevo[extremoViejo];
-		if (nuevoExt) {
-			vExec("UPDATE t_connector SET " + (iniDentro ? "Start_Object_ID" : "End_Object_ID") + " = " + nuevoExt + " WHERE Connector_ID = " + con.id);
-			r.conectoresReapuntados++;
-			vLog("    Conector re-apuntado a la versión nueva: " + con.tipo + " '" + (con.name || "") + "' de '" + enV[extremoViejo].name + "'.");
-		} else {
-			r.conectoresQuedan++;
-			vLog("    " + V_WARN + " Conector " + con.tipo + " de '" + enV[extremoViejo].name + "' se queda en la versión archivada (el objeto no existe en la nueva).");
-		}
+		out.push("UPDATE t_connector SET " + (String(con.ini) == raizV ? "Start_Object_ID" : "End_Object_ID") + " = " + raizN + " WHERE Connector_ID = " + con.id);
+		r.conectoresReapuntados++;
+		vLog("    Conector " + con.tipo + " '" + (con.name || "") + "' pasa a la versión nueva.");
 	}
 	return r;
-}
-
-function vBorrarConector(con) {
-	var el = Repository.GetElementByID(parseInt(con.ini, 10));
-	for (var i = el.Connectors.Count - 1; i >= 0; i--) {
-		if (el.Connectors.GetAt(i).ConnectorID == parseInt(con.id, 10)) { el.Connectors.DeleteAt(i, false); break; }
-	}
-	el.Connectors.Refresh();
 }
 
 // ========================================================================================
@@ -711,4 +785,51 @@ function vInformarErrores(titulo, errores) {
 	vLog("");
 	vLog(V_CROSS + " " + titulo + " (" + errores.length + "):");
 	for (var i = 0; i < errores.length; i++) vLog("   " + (i + 1) + ". " + errores[i]);
+}
+
+// ========================================================================================
+// Copias incompletas de "Hacer versión editable" (ejecución cortada, p. ej. por la VPN)
+// ========================================================================================
+// - paquetes con el mismo nombre que el original en su misma carpeta del AS-IS (Clone los deja ahí), y
+// - paquetes de En curso o de esa carpeta cuyo tag "Versión productiva origen" apunta al original,
+//   salvo la versión en edición vigente (guidVigente).
+function vCopiasIncompletas(pkgOrig, idEnCurso, guidVigente) {
+	var pid = String(pkgOrig.PackageID), padre = V_PKG[pid].par, res = {}, lista = [];
+	var h = V_HIJOS[padre] || [];
+	for (var i = 0; i < h.length; i++) if (h[i] != pid && vNorm(V_PKG[h[i]].name) == vNorm(pkgOrig.Name)) res[h[i]] = true;
+	var f = vSql("SELECT p.Package_ID AS id FROM t_package p INNER JOIN t_object o ON o.ea_guid = p.ea_guid " +
+		"INNER JOIN t_objectproperties t ON t.Object_ID = o.Object_ID WHERE p.Parent_ID IN (" + idEnCurso + "," + padre + ") " +
+		"AND t.Property = " + vN(TAG_VERSION_ORIGEN) + " AND t.Value = '" + vSqlTexto(pkgOrig.PackageGUID) + "'");
+	for (var j = 0; j < f.length; j++) {
+		var id = String(f[j].id);
+		if (id != pid && V_PKG[id] && V_PKG[id].guid != guidVigente) res[id] = true;
+	}
+	for (var k in res) if (res.hasOwnProperty(k)) lista.push(k);
+	return lista;
+}
+
+// Mueve las copias incompletas a la Papelera (no se borran), en una sola transacción:
+// les agrega "(copia incompleta <fecha>)" al nombre, les quita el tag de origen y borra sus
+// conectores hacia objetos de fuera, que son duplicados que creó el script.
+function vArchivarCopiasIncompletas(ids, idPapelera) {
+	var sql = [], fecha = vFecha();
+	for (var i = 0; i < ids.length; i++) {
+		var objs = vObjetosDe(vSubarbol(ids[i])), idx = vIndicePorId(objs), idsO = [], externos = 0;
+		for (var j = 0; j < objs.length; j++) idsO.push(objs[j].id);
+		var cons = vConectoresDe(idsO);
+		for (var k = 0; k < cons.length; k++) if (!idx[cons[k].ini] || !idx[cons[k].fin]) { vSqlBorrarConector(cons[k], sql); externos++; }
+		var nombre = V_PKG[ids[i]].name + " (copia incompleta " + fecha + ")";
+		var g = "'" + V_PKG[ids[i]].guid + "'";
+		sql.push("UPDATE t_package SET Name = " + vN(nombre) + " WHERE Package_ID = " + ids[i]);
+		sql.push("UPDATE t_object SET Name = " + vN(nombre) + " WHERE ea_guid = " + g);
+		sql.push("UPDATE t_objectproperties SET Value = '' WHERE Property = " + vN(TAG_VERSION_ORIGEN) +
+			" AND Object_ID IN (SELECT Object_ID FROM t_object WHERE ea_guid = " + g + ")");
+		vSqlMoverPaquete(ids[i], idPapelera, null, sql);
+		vLog("  " + vRuta(ids[i]) + " -> Papelera de Reciclaje (" + externos + " conector(es) duplicados hacia afuera quitados).");
+	}
+	vEjecutarTransaccion(sql);
+	for (var m = 0; m < ids.length; m++)
+		if (vPadreEnBase(ids[m]) != String(idPapelera)) throw new Error("No se pudo mover a la Papelera la copia incompleta " + vRuta(ids[m]) + ". No se cambió nada.");
+	vCargarPaquetes();
+	Repository.RefreshModelView(parseInt(idPapelera, 10));
 }

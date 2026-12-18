@@ -1,3 +1,4 @@
+!INC Local Scripts.EAConstants-JScript
 //!OPTION COUNT = 1
 
 /*
@@ -6,12 +7,6 @@
  * Description: Valida el estereotipo "Aplicación" del paquete seleccionado y renombra
  *              recursivamente subpaquetes y diagramas al formato "Nombre original - Nombre de la Aplicación".
  */
-
-// Constantes para Session.Prompt en Enterprise Architect
-var promptOK = 1;
-var promptYESNO = 3;
-var resultYes = 1; // EA devuelve 1 al presionar "Yes" u "OK"
-var resultNo = 2;  // EA devuelve 2 al presionar "No"
 
 function OnProjectBrowserScript() {
     var appPackage = Repository.GetTreeSelectedPackage();
@@ -32,7 +27,7 @@ function OnProjectBrowserScript() {
 
     var appName = appPackage.Name;
 
-    // 1. Confirmar ejecución con el usuario (promptYESNO = 3)
+    // 1. Confirmar ejecución con el usuario (constantes de EAConstants-JScript, como en Claro Datos)
     var confirmExecute = Session.Prompt(
         "¿Desea ejecutar el renombrado sobre la aplicación '" + appName + "'?\n\n" +
         "Esta acción renombrará todos los subpaquetes y diagramas internos al formato:\n" +
@@ -40,7 +35,10 @@ function OnProjectBrowserScript() {
         "Los elementos, notas, títulos y conectores NO serán modificados.",
         promptYESNO
     );
-
+    if (confirmExecute != resultYes) {
+        Session.Output(">>> Renombrado cancelado por el usuario.");
+        return;
+    }
 
     Session.Output(">>> Iniciando renombrado para la aplicación: " + appName);
 
