@@ -1,5 +1,5 @@
 <?xml  version='1.0' encoding='windows-1252' ?>
-<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.5" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
+<MDG.Technology version="1.0"><Documentation id="MDGCARACOLTV" name="CaracolTV" version="1.6" notes="MDG Technology para CaracolTV - Desarrollada por Arquesoft" supportURI="support@arquesoft.com"/><Icon><Image type="bitmap" xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">Qk02AwAAAAAAADYAAAAoAAAAEAAAABAAAAABABgAAAAAAAADAADEDgAAxA4A
 AAAAAAAAAAAAwMDAwMDAwMDAwMDAuLKwo4qBlGdSi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sc
 i0sco4qBvr29wMDAwMDAwMDAvr29mnZni0sci0sci0sci0sci0sci0sci0sc
@@ -19,7 +19,7 @@ vr29wMDAwMDAwMDAvr29o4qBi0sci0sci0sci0sci0sci0sci0sci0sco4qB
 vr29wMDAwMDAwMDAwMDAwMDAwMDAuLKwo4qBlGdTi0sci0sclGdTo4qBuLKw
 wMDAwMDAwMDAwMDA
 </Image></Icon><UMLProfiles><UMLProfile profiletype="uml2">
-	<Documentation id="8D3948E715" name="Caracol" version="1.5" notes="Caracol"/>
+	<Documentation id="8D3948E715" name="Caracol" version="1.6" notes="Caracol"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Aplicación" metatype="Aplicación" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -231,6 +231,16 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					<Tag name="Base de datos" type="" description="Nombre exacto de la base de datos del inventario (Capa de Datos › Bases de Datos)" unit="" values="" default=""/>
 				</TaggedValues>
 			</Stereotype>
+			<Stereotype name="Vista" notes="Vista de base de datos de Caracol. El tag Base de datos indica a qué base del inventario pertenece." cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0" generalizes="EAUML::view" baseStereotypes="EAUML::view">
+				<AppliesTo>
+					<Apply type="Class">
+						<Property name="isActive" value=""/>
+					</Apply>
+				</AppliesTo>
+				<TaggedValues>
+					<Tag name="Base de datos" type="" description="Nombre exacto de la base de datos del inventario (Capa de Datos › Bases de Datos)" unit="" values="" default=""/>
+				</TaggedValues>
+			</Stereotype>
 			<Stereotype name="Servidor" metatype="Servidor" notes="" cx="0" cy="0" bgcolor="12451773" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0" generalizes="ArchiMate3::ArchiMate_Node" baseStereotypes="ArchiMate3::ArchiMate_Node">
 				<AppliesTo>
 					<Apply type="Class">
@@ -328,6 +338,7 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 				<TaggedValues>
 					<Tag name="Caracol::Base de datos(UML::Class)" type="" description="" unit="" values="" default="Base de datos"/>
 					<Tag name="Caracol::Tabla(UML::Class)" type="" description="" unit="" values="" default="Tabla"/>
+					<Tag name="Caracol::Vista(UML::Class)" type="" description="" unit="" values="" default="Vista"/>
 					<Tag name="Caracol::Formato o Macro(UML::Class)" type="" description="" unit="" values="" default="Formato o Macro"/>
 					<Tag name="Caracol::Informe(UML::Class)" type="" description="" unit="" values="" default="Informe"/>
 				</TaggedValues>
