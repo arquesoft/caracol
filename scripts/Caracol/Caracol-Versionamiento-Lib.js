@@ -412,7 +412,7 @@ function vTipoExterno(o, idxApp) {
 	if (st == EST_NODO_SERVICIO) return "nodo";
 	if (st == EST_NODO_SERVICIO_NUBE) return "nodoNube";
 	if (st == EST_BASE_DATOS) return "bd";
-	if (st == EST_TABLA) return "tabla";
+	if (st == EST_TABLA || st == EST_VISTA) return "tabla";   // tablas y vistas van a su base de datos
 	if (EST_DATOS_NATIVOS[vNorm(st)]) return "datoNativo";
 	if (st == EST_SERVICIO) {
 		if (!o.par || o.par == "0") return "servicioSuelto";
@@ -460,7 +460,7 @@ function vPlanificarIntegracion(appPkgId) {
 	var nombresEnApp = {};          // tipo|nombre -> true (repetidos dentro de la misma app)
 	var bdsNuevas = {};             // nombre normalizado -> acción de la base nueva
 
-	// Primero las bases de datos (las tablas pueden apuntar a una base nueva de la misma app)
+	// Primero las bases de datos (las tablas y vistas pueden apuntar a una base nueva de la misma app)
 	var orden = ["bd", "servidor", "nodo", "nodoNube", "servicioDeNodoExterno", "tabla", "servicioSuelto", "datoNativo"];
 	for (var n = 0; n < orden.length; n++) {
 		for (var id in tipos) {
@@ -508,22 +508,23 @@ function vPlanificarIntegracion(appPkgId) {
 				bdsNuevas[nn] = acc;
 				plan.acciones.push(acc);
 			} else if (tipo == "tabla") {
+				var clase = vEst(o.st) == EST_VISTA ? "Vista" : "Tabla";
 				var nomBd = vTag(el, TAG_BASE_DATOS_TABLA);
-				if (nomBd == "") { plan.errores.push("Tabla " + donde + ": falta el tag '" + TAG_BASE_DATOS_TABLA + "' con el nombre de la base de datos."); continue; }
+				if (nomBd == "") { plan.errores.push(clase + " " + donde + ": falta el tag '" + TAG_BASE_DATOS_TABLA + "' con el nombre de la base de datos."); continue; }
 				var nb = vNorm(nomBd);
 				if (bdsNuevas[nb]) {
 					plan.acciones.push({ tipo: tipo, id: id, nombre: nombre, destinoBdNueva: bdsNuevas[nb], padre: 0 });
 				} else if (catalogo.bd[nb]) {
 					var bd = catalogo.bd[nb];
-					if (bd.tablas[nn]) { plan.errores.push("Tabla " + donde + ": ya existe una tabla '" + nombre + "' en la base " + nomBd + " (" + bd.ruta + "). Las versiones nuevas de tablas existentes no se pasan automáticamente."); continue; }
+					if (bd.tablas[nn]) { plan.errores.push(clase + " " + donde + ": ya existe una tabla o vista '" + nombre + "' en la base " + nomBd + " (" + bd.ruta + "). Las versiones nuevas de tablas y vistas existentes no se pasan automáticamente."); continue; }
 					plan.acciones.push({ tipo: tipo, id: id, nombre: nombre, destino: bd.pkgPropio, destinoCrear: bd.pkgPropio ? null : { padre: bd.pkg, nombre: bd.nombre }, padre: 0 });
 				} else {
-					plan.errores.push("Tabla " + donde + ": no existe la base de datos '" + nomBd + "' bajo " + vRuta(idBases) + ".");
+					plan.errores.push(clase + " " + donde + ": no existe la base de datos '" + nomBd + "' bajo " + vRuta(idBases) + ".");
 				}
 			} else if (tipo == "servicioSuelto") {
 				plan.errores.push("Servicio " + donde + ": no está incrustado en un Nodo Servicio ni en un componente; no se sabe a dónde va.");
 			} else if (tipo == "datoNativo") {
-				plan.errores.push("Objeto de datos " + donde + " con estereotipo nativo «" + o.st + "»: cámbielo a «" + EST_TABLA + "» y llene el tag '" + TAG_BASE_DATOS_TABLA + "'.");
+				plan.errores.push("Objeto de datos " + donde + " con estereotipo nativo «" + o.st + "»: cámbielo a «" + EST_TABLA + "» (o «" + EST_VISTA + "» si es una vista) y llene el tag '" + TAG_BASE_DATOS_TABLA + "'.");
 			}
 		}
 	}
@@ -555,7 +556,7 @@ function vCatalogoExistente(idServidores, idServicios, idServiciosNube, idBases)
 	var pkgsBd = [];
 	for (var b in cat.bd) if (cat.bd.hasOwnProperty(b) && cat.bd[b].pkgPropio) pkgsBd.push(cat.bd[b].pkgPropio);
 	if (pkgsBd.length) {
-		var tabs = vSqlLotes("SELECT Name AS name, Package_ID AS pkg, Stereotype AS st FROM t_object WHERE Package_ID IN ({IDS}) AND (Stereotype LIKE '%" + EST_TABLA + "' OR Stereotype = 'table')", pkgsBd);
+		var tabs = vSqlLotes("SELECT Name AS name, Package_ID AS pkg, Stereotype AS st FROM t_object WHERE Package_ID IN ({IDS}) AND (Stereotype LIKE '%" + EST_TABLA + "' OR Stereotype LIKE '%" + EST_VISTA + "' OR Stereotype IN ('table', 'view'))", pkgsBd);
 		var porPkg = {};
 		for (var b2 in cat.bd) if (cat.bd.hasOwnProperty(b2) && cat.bd[b2].pkgPropio) porPkg[cat.bd[b2].pkgPropio] = cat.bd[b2];
 		for (var t = 0; t < tabs.length; t++) if (porPkg[tabs[t].pkg]) porPkg[tabs[t].pkg].tablas[vNorm(tabs[t].name)] = true;

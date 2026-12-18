@@ -36,6 +36,7 @@ var EST_NODO_SERVICIO_NUBE                 = "Nodo Servicio Nube";
 var EST_SERVICIO                           = "Servicio";
 var EST_BASE_DATOS                         = "Base de datos";
 var EST_TABLA                              = "Tabla";
+var EST_VISTA                              = "Vista";
 // Estereotipos nativos de modelado de datos de EA que ya no se aceptan dentro de una aplicación
 var EST_DATOS_NATIVOS                      = { "table": true, "view": true, "procedure": true, "function": true, "dbsequence": true };
 
@@ -53,7 +54,7 @@ var TAG_REEMPLAZADA_POR                    = "Reemplazada por";            // en
 // Resolución de destino de los objetos que salen de la aplicación
 var TAG_UBICACION_SERVIDOR                 = "Ubicación Servidor";         // «Servidor»: ruta bajo Servidores, p. ej. "Floresta/Aplicaciones"
 var TAG_MOTOR_BASE_DATOS                   = "Motor base de datos";        // «Base de datos»: carpeta bajo Bases de Datos, p. ej. "SQLServer"
-var TAG_BASE_DATOS_TABLA                   = "Base de datos";              // «Tabla»: nombre exacto de la base de datos del AS-IS
+var TAG_BASE_DATOS_TABLA                   = "Base de datos";              // «Tabla» y «Vista»: nombre exacto de la base de datos del AS-IS
 
 // ========================================================================================
 // 4. SEGURIDAD
