@@ -294,7 +294,7 @@ function vSqlMoverElemento(objId, pkgId, parentId, out) {
 
 // Sentencias para mover un paquete (el paquete y su elemento, que vive en el paquete padre)
 function vSqlMoverPaquete(pkgId, nuevoPadreId, treePos, out) {
-	out.push("UPDATE t_package SET Parent_ID = " + nuevoPadreId + (treePos != null ? ", TreePos = " + treePos : "") + " WHERE Package_ID = " + pkgId);
+	out.push("UPDATE t_package SET Parent_ID = " + nuevoPadreId + (treePos != null ? ", TPos = " + treePos : "") + " WHERE Package_ID = " + pkgId);
 	out.push("UPDATE t_object SET Package_ID = " + nuevoPadreId + " WHERE ea_guid = '" + V_PKG[String(pkgId)].guid + "'");
 }
 
