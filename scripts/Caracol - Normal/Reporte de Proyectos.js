@@ -35,9 +35,10 @@
  *                      MIN_POR_SECCION permite exigir más en secciones de texto
  *                      libre (p. ej. Proceso de Negocio).
  *       ◐ Pendiente -> el paquete existe pero sigue con el texto de la plantilla
- *   - ✖ No existe   -> la aplicación no tiene el paquete de esa sección
+ *   - — No aplica   -> la aplicación no tiene la carpeta de esa sección (no la necesita y se
+ *                      borró): no se evalúa ni cuenta para el % de avance
  *
- *   % Avance = secciones hechas / total de secciones de la plantilla
+ *   % Avance = secciones hechas / secciones que aplican (las carpetas que la aplicación tiene)
  *   No se evalúan las secciones de SECCIONES_EXCLUIDAS (Funcionalidades y
  *   Consideraciones especiales), aunque existan en la plantilla.
  *   Responsable = tagged value "Propietario Técnico Principal" de la aplicación.
@@ -59,8 +60,8 @@ var MIN_POR_SECCION = {                   // secciones de texto libre: exigen m�
 var NOMBRE_ARCHIVO  = "Avance_Aplicaciones_Caracol";
 
 var ST_NO = 0, ST_PEND = 1, ST_OK = 2;
-var SIMBOLO = ["✖", "◐", "✔"];
-var TEXTO_ESTADO = ["No existe", "Pendiente", "Hecha"];
+var SIMBOLO = ["—", "◐", "✔"];
+var TEXTO_ESTADO = ["No aplica", "Pendiente", "Hecha"];
 
 // ---------------------------------------------------------------- Utilidades
 function rgb(r, g, b) { return r + g * 256 + b * 65536; }
@@ -289,7 +290,7 @@ function leerPlantilla(pkgPlantilla) {
 }
 
 function evaluarAplicacion(appPkg, secciones, detalle) {
-	var fila = { nombre: appPkg.Name, responsable: leerResponsable(appPkg), estados: [], hechas: 0, pct: 0 };
+	var fila = { nombre: appPkg.Name, responsable: leerResponsable(appPkg), estados: [], hechas: 0, noAplica: 0, aplicables: 0, pct: 0 };
 	var extra = conjuntoPalabras(appPkg.Name);
 	for (var s = 0; s < secciones.length; s++) {
 		var sec = secciones[s];
@@ -314,13 +315,14 @@ function evaluarAplicacion(appPkg, secciones, detalle) {
 		}
 		if (st == ST_OK) { fila.hechas++; sec.hechas++; }
 		else if (st == ST_PEND) sec.pendientes++;
-		else sec.faltantes++;
+		else { sec.faltantes++; fila.noAplica++; }
 		fila.estados.push(st);
-		detalle.push([appPkg.Name, sec.nombre, sec.tipo, pkg ? pkg.Name : "(no existe)",
+		detalle.push([appPkg.Name, sec.nombre, sec.tipo, pkg ? pkg.Name : "(no aplica)",
 			med.diagramas, med.objetos, med.elementos,
 			sec.tipo == "Documento" && pkg ? nuevas : "", TEXTO_ESTADO[st]]);
 	}
-	fila.pct = secciones.length ? fila.hechas / secciones.length : 0;
+	fila.aplicables = secciones.length - fila.noAplica;   // las carpetas que no existen no aplican
+	fila.pct = fila.aplicables ? fila.hechas / fila.aplicables : 0;
 	fila.estado = fila.pct >= 1 ? "Finalizado" : (fila.hechas == 0 ? "Sin iniciar" : "En proceso");
 	return fila;
 }
@@ -330,8 +332,8 @@ var C_TITULO   = rgb(31, 56, 100);
 var C_ENCAB    = rgb(47, 84, 150);
 var C_BORDE    = rgb(191, 191, 191);
 var C_ZEBRA    = rgb(242, 246, 252);
-var FILL_ST    = [rgb(255, 199, 206), rgb(255, 235, 156), rgb(198, 239, 206)];
-var FONT_ST    = [rgb(156, 0, 6),     rgb(156, 87, 0),    rgb(0, 97, 0)];
+var FILL_ST    = [rgb(237, 237, 237), rgb(255, 235, 156), rgb(198, 239, 206)];
+var FONT_ST    = [rgb(118, 118, 118),     rgb(156, 87, 0),    rgb(0, 97, 0)];
 
 function colorPct(p) {
 	if (p >= 1)    return [rgb(0, 176, 80),    rgb(255, 255, 255)];
@@ -344,7 +346,7 @@ function colorPct(p) {
 function colorEstado(e) {
 	if (e == "Finalizado") return [FILL_ST[2], FONT_ST[2]];
 	if (e == "En proceso") return [FILL_ST[1], FONT_ST[1]];
-	return [FILL_ST[0], FONT_ST[0]];
+	return [rgb(255, 199, 206), rgb(156, 0, 6)];   // Sin iniciar (rojo)
 }
 
 function rango(ws, r1, c1, r2, c2) { return ws.Range(ws.Cells(r1, c1), ws.Cells(r2, c2)); }
@@ -396,7 +398,7 @@ function hojaAvance(ws, filas, secciones, subt) {
 	ws.Cells(rH, 3).Value = "Responsable";
 	ws.Cells(rH, 4).Value = "Estado";
 	for (var s = 0; s < nSec; s++) ws.Cells(rH, cIni + s).Value = secciones[s].nombre;
-	ws.Cells(rH, cHechas).Value = "Secciones hechas (de " + nSec + ")";
+	ws.Cells(rH, cHechas).Value = "Secciones hechas (de las que aplican)";
 	ws.Cells(rH, cPct).Value = "% Avance";
 	encabezado(rango(ws, rH, 1, rH, ncols));
 	ws.Rows(rH).RowHeight = 62;
@@ -426,7 +428,7 @@ function hojaAvance(ws, filas, secciones, subt) {
 			cel.Value = SIMBOLO[st];
 			pintar(cel, FILL_ST[st], FONT_ST[st], true);
 		}
-		ws.Cells(r, cHechas).Value = "'" + f.hechas + " de " + nSec;
+		ws.Cells(r, cHechas).Value = "'" + f.hechas + " de " + f.aplicables;
 		var cp = ws.Cells(r, cPct);
 		cp.Value = f.pct;
 		var cc = colorPct(f.pct);
@@ -452,9 +454,10 @@ function hojaAvance(ws, filas, secciones, subt) {
 		bordes(rpr);
 		ws.Cells(rp, cPct).HorizontalAlignment = -4108;
 		// Fila de cumplimiento por sección
-		ws.Cells(rp + 1, 2).Value = "Apps con la sección hecha";
+		ws.Cells(rp + 1, 2).Value = "% hecha (apps donde aplica)";
 		for (var s4 = 0; s4 < nSec; s4++) {
-			var pc = filas.length ? secciones[s4].hechas / filas.length : 0;
+			var aplS = secciones[s4].hechas + secciones[s4].pendientes;   // apps donde la sección aplica
+			var pc = aplS ? secciones[s4].hechas / aplS : 0;
 			var cs = ws.Cells(rp + 1, cIni + s4);
 			cs.Value = pc;
 			cs.NumberFormat = "0%";
@@ -474,7 +477,7 @@ function hojaAvance(ws, filas, secciones, subt) {
 		var ley = [
 			[ST_OK,   "Hecha: el diagrama tiene objetos / el documento tiene contenido propio (se borró la instrucción de la plantilla y hay " + MIN_PALABRAS_SIN_INSTRUCCION + "+ palabras propias, o hay " + MIN_PALABRAS_NUEVAS + "+ palabras propias)"],
 			[ST_PEND, "Pendiente: el paquete existe pero está vacío o con el texto de la plantilla"],
-			[ST_NO,   "No existe: la aplicación no tiene el paquete de esta sección"]
+			[ST_NO,   "No aplica: la aplicación no tiene esta carpeta porque no la necesita; no cuenta para el % de avance"]
 		];
 		for (var k = 0; k < ley.length; k++) {
 			var c1 = ws.Cells(rl + 1 + k, 4);
@@ -510,7 +513,7 @@ function hojaResumen(excel, ws, filas, secciones, subt) {
 	ws.Name = "Resumen";
 	titulo(ws, "Resumen por sección", subt, 6);
 	var rH = 4;
-	var enc = ["Sección", "Tipo", "Hecha", "Pendiente", "No existe", "% de apps con la sección hecha"];
+	var enc = ["Sección", "Tipo", "Hecha", "Pendiente", "No aplica", "% hecha (apps donde aplica)"];
 	for (var i = 0; i < enc.length; i++) ws.Cells(rH, i + 1).Value = enc[i];
 	encabezado(rango(ws, rH, 1, rH, 6));
 	ws.Rows(rH).RowHeight = 32;
@@ -522,7 +525,8 @@ function hojaResumen(excel, ws, filas, secciones, subt) {
 		ws.Cells(r, 3).Value = sec.hechas;
 		ws.Cells(r, 4).Value = sec.pendientes;
 		ws.Cells(r, 5).Value = sec.faltantes;
-		var pc = n ? sec.hechas / n : 0;
+		var aplR = sec.hechas + sec.pendientes;   // apps donde la sección aplica
+		var pc = aplR ? sec.hechas / aplR : 0;
 		ws.Cells(r, 6).Value = pc;
 		ws.Cells(r, 6).NumberFormat = "0%";
 		var col = colorPct(pc);
@@ -572,7 +576,7 @@ function hojaResumen(excel, ws, filas, secciones, subt) {
 		ch.ChartType = 57; // xlBarClustered
 		ch.SetSourceData(excel.Union(rango(ws, rH, 1, rU, 1), rango(ws, rH, 6, rU, 6)));
 		ch.HasTitle = true;
-		ch.ChartTitle.Text = "% de aplicaciones con cada sección hecha";
+		ch.ChartTitle.Text = "% hecha de cada sección (apps donde aplica)";
 		ch.HasLegend = false;
 		ch.Axes(1).ReversePlotOrder = true;
 		ch.Axes(2).MinimumScale = 0;
@@ -658,12 +662,12 @@ function generarTexto(filas, secciones, ruta) {
 	var f = fso.CreateTextFile(ruta, true, true);
 	var enc = ["#", "Aplicación", "Responsable", "Estado"];
 	for (var s = 0; s < secciones.length; s++) enc.push(secciones[s].nombre);
-	enc.push("Secciones hechas (de " + secciones.length + ")", "% Avance");
+	enc.push("Secciones hechas (de las que aplican)", "% Avance");
 	f.WriteLine(enc.join("\t"));
 	for (var i = 0; i < filas.length; i++) {
 		var r = [i + 1, filas[i].nombre, filas[i].responsable, filas[i].estado];
 		for (var k = 0; k < filas[i].estados.length; k++) r.push(TEXTO_ESTADO[filas[i].estados[k]]);
-		r.push(filas[i].hechas + " de " + secciones.length, Math.round(filas[i].pct * 100) + "%");
+		r.push(filas[i].hechas + " de " + filas[i].aplicables, Math.round(filas[i].pct * 100) + "%");
 		f.WriteLine(r.join("\t"));
 	}
 	f.Close();

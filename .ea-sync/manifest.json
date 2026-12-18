@@ -54,7 +54,7 @@
   }
  },
  "hash_mode": "utf16le",
- "last_pull": "2026-11-20T23:40:57",
+ "last_pull": "2026-12-18T02:01:54",
  "last_push": "2026-12-18T01:37:20",
  "scripts": {
   "{1A75C1B9-9B85-4f86-821B-58AA3B2E4B08}": {
@@ -131,21 +131,21 @@
   },
   "{94EADA0C-FBDD-42d8-B44B-E3FA177D5449}": {
    "group": "{CD934059-D820-4d32-9FE6-5B87C4BD4A18}",
-   "hash": "BEF575FF448B63A54057574FEDA73A2BBDE5623008B8E68E8E616C5CC034B2A0",
+   "hash": "C1A46C2CD484083A9DFEDE3868EE591528CA4281989133D749B19F4C66AF1D2C",
    "lang": "JScript",
    "name": "Reporte de Proyectos",
    "notes": "<Script Name=\"Reporte de Proyectos\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Normal/Reporte de Proyectos.js",
-   "sha": "5659048C51FF0749B8779AC5A8669D32C30FD66FCBD6886ADA2E2AD9C211CE0A"
+   "sha": "EDD07103CA6093443E00FA0852EB5E54104FB16BB30788759729AE62D753846B"
   },
   "{9BA0272A-AB54-49C0-BD64-9A60DF580DB5}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
-   "hash": "3272CB97F8C17F1136BF74F976A0CCD8D512499562B9A934B0C8B8DA6812E1C6",
+   "hash": "0386E515BAA96805CCBE02177F3890EFAD6017C4F025A1B5B11FB295BBBAD157",
    "lang": "JScript",
    "name": "Generar diagrama de trazabilidad",
    "notes": "<Script Name=\"Generar diagrama de trazabilidad\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Project Browser/Generar diagrama de trazabilidad.js",
-   "sha": "48E04F5F3C3D0EF1D851B57ABF24E84F5D0DF6546C8C30F6BA825F4523969E81"
+   "sha": "8FAE67D1105E764937EF45501787FFB86EE01352C7200F0538DBBA92978A6673"
   },
   "{A134CBBC-C82B-420a-BE17-3CFC286D0E64}": {
    "group": "{BB58F3AB-CBCD-4392-AB4B-C0B3465161FF}",
@@ -185,12 +185,12 @@
   },
   "{EB28C3B4-0292-4DB0-9715-4D9835D26AD0}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
-   "hash": "5A04DDA072E17D6918438F4119C1DD178BD56EEEF89658F6181B3EC22A3D5C63",
+   "hash": "228A2A8516E863DED7A51BD2C97C80F859BA352219FF3B31B0F0DAB48CC399C7",
    "lang": "JScript",
    "name": "Generar trazabilidad en lote",
    "notes": "<Script Name=\"Generar trazabilidad en lote\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Project Browser/Generar trazabilidad en lote.js",
-   "sha": "E504B8285E80FA968DDEDEC5AD6C4146BC67F1FF99AEBA35B310A7FAB3114876"
+   "sha": "562775CF8A1284FA812133FF00A863181CA1663C43C745F4B7F61EE5AA5E3D34"
   }
  },
  "tool_version": "1"

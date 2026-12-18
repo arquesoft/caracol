@@ -6,6 +6,13 @@
  * Grupo: Caracol - Project Browser
  *
  * Descripcion:
+ *   (Actualizado 4-dic-2026) Ya no se usa en Aplicaciones. Se ejecuta sobre un Servidor o sobre un
+ *   Nodo Servicio ("Nodo Servicio" o "Nodo Servicio Nube"). En un Nodo Servicio la trazabilidad es
+ *   la del nodo y la de sus Servicios (interfaces incrustadas) de primer nivel: se dibujan todos en
+ *   el borde derecho del nodo, repartidos verticalmente y en el orden de los elementos con los que
+ *   se relacionan, y cada elemento relacionado se ubica a la altura de sus servicios para que las
+ *   lineas no se crucen. Para los Servidores sigue igual que antes.
+ *
  *   Se ejecuta (clic derecho > Specialize > Scripts) sobre una Aplicacion (paquete con
  *   estereotipo "Aplicacion") o sobre un Servidor (elemento con estereotipo "Servidor").
  *   Crea dentro del objeto un diagrama "Trazabilidad - <nombre>" con dos columnas:
@@ -28,11 +35,19 @@ var ESTEREOTIPO_SERVIDOR = "Servidor";
 var PREFIJO_DIAGRAMA = "Trazabilidad - ";
 var TIPO_DIAGRAMA_MDG = "Caracol::Diagrama General Caracol";
 var ALIAS_GENERADO = "Trazabilidad (generado)";
+var ESTEREOTIPOS_NODO_SERVICIO = ["Nodo Servicio", "Nodo Servicio Nube"];
+var TIPO_INTERFAZ = "ProvidedInterface";   // los Servicios (interfaces) del Nodo Servicio
+var RANGO_IF = null;                       // orden de las interfaces del nodo sobre su borde
+function esEstereotipoNodo(st) {
+    for (var i = 0; i < ESTEREOTIPOS_NODO_SERVICIO.length; i++) if (ESTEREOTIPOS_NODO_SERVICIO[i] == st) return true;
+    return false;
+}
 
 // Paquetes cuyo contenido nunca se muestra (Metamodelo, Sandbox y cualquier "Plantillas")
 var PAQUETES_EXCLUIDOS = {
     "{C64E9B1E-8907-4b1f-B2F5-EDC25B765C6C}": true,  // Metamodelo
-    "{1514A859-197C-4785-AE3A-953E39A984F2}": true   // Sandbox
+    "{1514A859-197C-4785-AE3A-953E39A984F2}": true,  // Sandbox
+    "{235871EF-0609-4952-B437-5A7CF0A5B9EB}": true   // Papelera de Reciclaje (histórico de versiones)
 };
 var NOMBRES_PAQUETES_EXCLUIDOS = { "plantillas": true };
 
@@ -198,14 +213,14 @@ function visible(oid) {
 
 // ---------------- Relaciones por conectores (en lote) ----------------
 // Devuelve una lista de aristas {de: nodo, a: nodo, finDe: elemento real, finA: elemento real}
-function conectados(nodos) {
+function conectados(nodos, profMax) {
     var miembroDe = {}, miembros = [], i;
     for (i = 0; i < nodos.length; i++) { miembroDe[nodos[i]] = nodos[i]; miembros.push(nodos[i]); }
 
     // Elementos incrustados en los nodos (p. ej. los Servicios de un Nodo Servicio)
     var nivel = [];
     for (i = 0; i < nodos.length; i++) if (!esAplicacion(nodos[i])) nivel.push(nodos[i]);
-    for (var prof = 0; prof < 3 && nivel.length; prof++) {
+    for (var prof = 0; prof < (profMax || 3) && nivel.length; prof++) {
         var hijos = sqlLotes("SELECT Object_ID AS oid, ParentID AS par FROM t_object WHERE ParentID IN ({IDS})", nivel);
         nivel = [];
         for (i = 0; i < hijos.length; i++) {
@@ -376,10 +391,11 @@ function OnProjectBrowserScript() {
         if (raizEl && raizEl.Type == "Package") raizPkg = Repository.GetPackageByGuid(raizEl.ElementGUID);
     }
     var st = raizEl ? raizEl.Stereotype : "";
-    var esApp = raizPkg != null && st == ESTEREOTIPO_APLICACION;
+    var esApp = false;   // las Aplicaciones ya no llevan diagrama de trazabilidad
+    var esNodo = raizPkg == null && raizEl != null && esEstereotipoNodo(st);
     var esSrv = raizPkg == null && raizEl != null && st == ESTEREOTIPO_SERVIDOR;
-    if (!esApp && !esSrv) {
-        Session.Prompt("Este script solo se ejecuta sobre una Aplicación (paquete con estereotipo '" + ESTEREOTIPO_APLICACION +
+    if (!esSrv && !esNodo) {
+        Session.Prompt("Este script solo se ejecuta sobre un Nodo Servicio (estereotipo '" + ESTEREOTIPOS_NODO_SERVICIO.join("' o '") +
             "') o sobre un Servidor (estereotipo '" + ESTEREOTIPO_SERVIDOR + "').\n\nEl objeto seleccionado " +
             (raizEl ? "'" + raizEl.Name + "' tiene estereotipo '" + st + "'" : "no es válido") + ". No se ejecutará.", 1);
         return;
@@ -392,8 +408,9 @@ function OnProjectBrowserScript() {
 // lote = true: no abre el diagrama ni refresca el navegador (lo usa "Generar trazabilidad en lote").
 function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
     var nombreObj = raizEl.Name;
+    RANGO_IF = null;
     var raiz = "" + raizEl.ElementID;
-    out(">>> Trazabilidad de " + (esApp ? "la aplicación" : "el servidor") + " '" + nombreObj + "'");
+    out(">>> Trazabilidad de " + (esApp ? "la aplicación" : (esSrv ? "el servidor" : "el nodo servicio")) + " '" + nombreObj + "'");
 
     // 2. Relaciones
     cargarPaquetes();
@@ -407,7 +424,8 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
         if (!usados[nodo][el]) usados[nodo][el] = lado;
     }
 
-    var a1 = conectados([raiz]);
+    var esNodo = !esApp && !esSrv;
+    var a1 = conectados([raiz], esNodo ? 1 : 3);   // en un Nodo Servicio: el nodo y sus interfaces de primer nivel
     var enCol2 = {}, col2 = [];
     for (i = 0; i < a1.length; i++) {
         var n2 = a1[i].a;
@@ -418,9 +436,20 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
     }
     out("Relaciones de primer nivel: " + col2.length);
 
+    // Nodo Servicio: todas sus interfaces (Servicios) de primer nivel van en el borde derecho,
+    // hacia la columna de los elementos relacionados
+    var ordenIf = [];
+    if (esNodo) {
+        var ifs = sql("SELECT Object_ID AS oid FROM t_object WHERE ParentID = " + raiz + " AND Object_Type = '" + TIPO_INTERFAZ + "'");
+        for (i = 0; i < ifs.length; i++) ordenIf.push(ifs[i].oid);
+        cargarObjetos(ordenIf);
+        for (i = 0; i < ordenIf.length; i++) usarInterfaz(raiz, ordenIf[i], "der");
+        out("Servicios (interfaces) del nodo: " + ordenIf.length);
+    }
+
 
     // Relacion por despliegue (sin conector), en recuadro aparte
-    var grupo = esSrv ? appsQueDespliegan(raiz) : servidoresDeApp(raiz);
+    var grupo = esSrv ? appsQueDespliegan(raiz) : (esApp ? servidoresDeApp(raiz) : []);
     var grupoFiltrado = [];
     for (i = 0; i < grupo.length; i++) if (grupo[i] != raiz && !enCol2[grupo[i]]) grupoFiltrado.push(grupo[i]);
     grupo = grupoFiltrado;
@@ -442,6 +471,43 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
     for (i = 0; i < col2.length; i++) { ideal[col2[i]] = y + alto[col2[i]] / 2; y += alto[col2[i]] + SEP_Y; }
     pos2 = ubicar(col2, ideal, alto, Y0);
 
+    // Nodo Servicio: las interfaces se ordenan segun el elemento con el que se relacionan y cada
+    // elemento de la columna 2 se centra a la altura de sus interfaces (las lineas no se cruzan)
+    var yRaizNodo = null;
+    if (esNodo && col2.length) {
+        var idx = {}, relIf = {};
+        for (i = 0; i < col2.length; i++) idx[col2[i]] = i;
+        for (i = 0; i < a1.length; i++) {
+            if (a1[i].finDe == raiz || idx[a1[i].a] == null) continue;
+            if (!relIf[a1[i].finDe]) relIf[a1[i].finDe] = [];
+            relIf[a1[i].finDe].push(idx[a1[i].a]);
+        }
+        var claveIf = function (id) {
+            var l = relIf[id];
+            if (!l || !l.length) return 1e6;
+            var s = 0;
+            for (var q = 0; q < l.length; q++) s += l[q];
+            return s / l.length;
+        };
+        ordenIf.sort(function (a, b) { return (claveIf(a) - claveIf(b)) || (nombre(a) < nombre(b) ? -1 : (nombre(a) > nombre(b) ? 1 : 0)); });
+        RANGO_IF = {};
+        for (i = 0; i < ordenIf.length; i++) RANGO_IF[ordenIf[i]] = i;
+        yRaizNodo = Y0;
+        var pasoR = alto[raiz] / (ordenIf.length + 1), yIf = {};
+        for (i = 0; i < ordenIf.length; i++) yIf[ordenIf[i]] = yRaizNodo + pasoR * (i + 1);
+        var suma = {}, cuenta = {};
+        for (i = 0; i < a1.length; i++) {
+            var yIdeal = a1[i].finDe == raiz ? yRaizNodo + alto[raiz] / 2 : yIf[a1[i].finDe];
+            if (yIdeal == null) continue;
+            suma[a1[i].a] = (suma[a1[i].a] || 0) + yIdeal;
+            cuenta[a1[i].a] = (cuenta[a1[i].a] || 0) + 1;
+        }
+        for (i = 0; i < col2.length; i++)
+            ideal[col2[i]] = cuenta[col2[i]] ? suma[col2[i]] / cuenta[col2[i]] : yRaizNodo + alto[raiz] / 2;
+        col2.sort(function (a, b) { return (ideal[a] - ideal[b]) || compararGrupo(a, b); });
+        pos2 = ubicar(col2, ideal, alto, Y0);
+    }
+
     var w1 = anchoDe(raiz), w2 = ANCHO_MIN;
     for (i = 0; i < col2.length; i++) w2 = Math.max(w2, anchoDe(col2[i]));
     for (i = 0; i < grupo.length; i++) w2 = Math.max(w2, anchoDe(grupo[i]) + 40);
@@ -454,6 +520,7 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
         var primero = pos2[col2[0]], ultimo = pos2[col2[col2.length - 1]] + alto[col2[col2.length - 1]];
         yRaiz = Math.round((primero + ultimo) / 2 - alto[raiz] / 2);
     } else yRaiz = Y0;
+    if (yRaizNodo != null) yRaiz = yRaizNodo;
 
     // 5. Borrar el diagrama anterior (si existe) y crear uno nuevo
     var duenno = esApp ? raizPkg.Diagrams : raizEl.Diagrams;
@@ -467,7 +534,7 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
     if (sx.indexOf("MDGDgm=") < 0) diag.StyleEx = sx + "MDGDgm=" + TIPO_DIAGRAMA_MDG + ";";
     var fecha = fechaHoy();
     diag.Notes = "Diagrama de trazabilidad generado automáticamente el " + fecha + ". " +
-        "Columna 1: " + nombreObj + ". Columna 2: elementos conectados directamente (primer nivel). " +
+        "Columna 1: " + nombreObj + ". Columna 2: elementos conectados directamente (primer nivel" + (esNodo ? ", al nodo o a sus servicios" : "") + "). " +
         "Para actualizarlo, vuelva a ejecutar el script 'Generar diagrama de trazabilidad'.";
     diag.Update();
 
@@ -489,7 +556,10 @@ function generarTrazabilidad(raizEl, raizPkg, esApp, esSrv, lote) {
         for (var e in u) if (u.hasOwnProperty(e)) lados[u[e]].push(e);
         for (var lado in lados) {
             var l = lados[lado];
-            l.sort(function (a, b) { return nombre(a) < nombre(b) ? -1 : (nombre(a) > nombre(b) ? 1 : 0); });
+            l.sort(function (a, b) {
+                if (id == raiz && RANGO_IF) return (RANGO_IF[a] == null ? 1e6 : RANGO_IF[a]) - (RANGO_IF[b] == null ? 1e6 : RANGO_IF[b]);
+                return nombre(a) < nombre(b) ? -1 : (nombre(a) > nombre(b) ? 1 : 0);
+            });
             var paso = alto[id] / (l.length + 1);       // reparto uniforme sobre el borde
             var bx = lado == "izq" ? x : x + w;
             for (var q = 0; q < l.length; q++) {
