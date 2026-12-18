@@ -4,6 +4,7 @@
  "dialect": "SQLSVR",
  "fingerprint": [
   "{1514A859-197C-4785-AE3A-953E39A984F2}",
+  "{235871EF-0609-4952-B437-5A7CF0A5B9EB}",
   "{30D26456-353A-485d-90F0-AB1DBBA49AF2}",
   "{8C630D70-5F37-4130-9EF6-05BB1C7CFE4E}",
   "{C64E9B1E-8907-4b1f-B2F5-EDC25B765C6C}"
@@ -54,7 +55,7 @@
  },
  "hash_mode": "utf16le",
  "last_pull": "2026-11-20T23:40:57",
- "last_push": "2026-12-11T17:55:44",
+ "last_push": "2026-12-18T01:23:57",
  "scripts": {
   "{1A75C1B9-9B85-4f86-821B-58AA3B2E4B08}": {
    "group": "{05B192DD-0EB9-4106-9E71-2EB49FC5E4EE}",
@@ -82,6 +83,15 @@
    "notes": "<Script Name=\"Caracol-Versionamiento-Lib\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol/Caracol-Versionamiento-Lib.js",
    "sha": "4266CB0E5B1D2C413E949632E1B7BE50C26C73830EF84D7C06B17F5C6F9E819F"
+  },
+  "{4D077BC0-163D-4D2E-B76C-0F0DC8930365}": {
+   "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
+   "hash": "3DAB301FB41029D8CA96784EDE62F5C5C1E0263595ADBE68E016CE3C42458348",
+   "lang": "JScript",
+   "name": "Crear aplicación desde la plantilla",
+   "notes": "<Script Name=\"Crear aplicación desde la plantilla\" Type=\"Internal\" Language=\"JScript\"/>",
+   "path": "Caracol - Project Browser/Crear aplicación desde la plantilla.js",
+   "sha": "2B933DA3668ACA8D89FF24755DE14831C81C6BBC376A941978FFE883295B9613"
   },
   "{53BBC5E7-CE6A-4471-AC14-41B36E078D29}": {
    "group": "{ECB802B3-E11B-4e1a-8A64-82CC966EF439}",
@@ -148,12 +158,12 @@
   },
   "{B94024CE-7282-47A1-BE2E-5636B858F034}": {
    "group": "{FAFE053E-784E-49BC-BF5C-0E40792152AD}",
-   "hash": "080C9A6FCF5C85E5DEADA81846D7D7BD71C7C06E46C0E914B8B335E627776667",
+   "hash": "0A75D5100B46AD223C906EB490BAADA6D1EE3D80314EE001AF5A82F97A4CE38F",
    "lang": "JScript",
    "name": "Caracol-Constantes",
    "notes": "<Script Name=\"Caracol-Constantes\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol/Caracol-Constantes.js",
-   "sha": "FF325903A6BC5C125C5740AA99DD88BF17DCEC0138D386DA61004E7CB4F86632"
+   "sha": "0A31A41C9F1D56F76C14E35BC30A0ED93AAD085CB6B0829C9BA31E3E3BCEEAFE"
   },
   "{BB99F9F7-FB91-467F-9DC8-CA0A9D567953}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
