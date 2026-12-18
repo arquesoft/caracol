@@ -18,11 +18,8 @@
 				<TaggedValues>
 					<Tag name="Caracol::Aplicación(UML::PackagingComponent)" type="" description="" unit="" values="" default="Aplicación"/>
 					<Tag name="Caracol::Componente(UML::Component)" type="" description="" unit="" values="" default="Componente"/>
-					<Tag name="Caracol::Función de usuario(UML::Activity)" type="" description="" unit="" values="" default="Función de usuario"/>
-					<Tag name="Caracol::Menú(UML::Class)" type="" description="" unit="" values="" default="Menú"/>
 					<Tag name="Caracol::Nodo Servicio(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio"/>
 					<Tag name="Caracol::Nodo Servicio Nube(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio Nube"/>
-					<Tag name="Caracol::Perfil de usuario(UML::Actor)" type="" description="" unit="" values="" default="Perfil de usuario"/>
 					<Tag name="Caracol::Servicio(UML::ProvidedInterface)" type="" description="" unit="" values="" default="Servicio"/>
 				</TaggedValues>
 			</Stereotype>
@@ -32,8 +29,6 @@
 				</AppliesTo>
 				<TaggedValues>
 					<Tag name="Caracol::Base de datos(UML::Class)" type="" description="" unit="" values="" default="Base de datos"/>
-					<Tag name="Caracol::Formato o Macro(UML::Class)" type="" description="" unit="" values="" default="Formato o Macro"/>
-					<Tag name="Caracol::Informe(UML::Class)" type="" description="" unit="" values="" default="Informe"/>
 				</TaggedValues>
 			</Stereotype>
 		</Stereotypes>

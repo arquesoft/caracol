@@ -1,6 +1,6 @@
 <?xml  version='1.0' encoding='windows-1252' ?>
 <UMLProfile profiletype="uml2">
-	<Documentation id="8D3948E715" name="Caracol" version="1.6" notes="Caracol"/>
+	<Documentation id="8D3948E715" name="Caracol" version="1.7" notes="Caracol"/>
 	<Content>
 		<Stereotypes>
 			<Stereotype name="Aplicación" metatype="Aplicación" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
@@ -133,44 +133,6 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					<Tag name="Tipo de Componente" type="" description="" unit="" values="" default=""/>
 				</TaggedValues>
 			</Stereotype>
-			<Stereotype name="Formato o Macro" metatype="Formato o Macro" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
-				<AppliesTo>
-					<Apply type="Class">
-						<Property name="isActive" value=""/>
-					</Apply>
-				</AppliesTo>
-				<TaggedValues>
-					<Tag name="Tipo Formato o Macro" type="" description="" unit="" values="" default=""/>
-				</TaggedValues>
-			</Stereotype>
-			<Stereotype name="Función de usuario" metatype="Función de usuario" notes="" cx="0" cy="0" bgcolor="16776884" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0" generalizes="ArchiMate3::ArchiMate_ApplicationFunction" baseStereotypes="ArchiMate3::ArchiMate_ApplicationFunction">
-				<AppliesTo>
-					<Apply type="Activity">
-						<Property name="isReadOnly" value="false"/>
-						<Property name="isSingleExecution" value=""/>
-						<Property name="parameterName" value=""/>
-						<Property name="postcondition" value=""/>
-						<Property name="precondition" value=""/>
-					</Apply>
-				</AppliesTo>
-			</Stereotype>
-			<Stereotype name="Informe" metatype="Informe" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
-				<AppliesTo>
-					<Apply type="Class">
-						<Property name="isActive" value=""/>
-					</Apply>
-				</AppliesTo>
-				<TaggedValues>
-					<Tag name="Tipo Informe" type="" description="" unit="" values="" default=""/>
-				</TaggedValues>
-			</Stereotype>
-			<Stereotype name="Menú" metatype="Menú" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
-				<AppliesTo>
-					<Apply type="Class">
-						<Property name="isActive" value=""/>
-					</Apply>
-				</AppliesTo>
-			</Stereotype>
 			<Stereotype name="Nodo Servicio" metatype="Nodo Servicio" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
 				<AppliesTo>
 					<Apply type="Component">
@@ -183,11 +145,6 @@ VAUAB9R/GGpQSwUGAAAAAAEAAQA+AAAAQAIAAAAA
 					<Apply type="Component">
 						<Property name="isIndirectlyInstantiated" value="true"/>
 					</Apply>
-				</AppliesTo>
-			</Stereotype>
-			<Stereotype name="Perfil de usuario" metatype="Perfil de usuario" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">
-				<AppliesTo>
-					<Apply type="Actor"/>
 				</AppliesTo>
 			</Stereotype>
 			<Stereotype name="Servicio" metatype="Servicio" notes="" cx="0" cy="0" bgcolor="-1" fontcolor="-1" bordercolor="-1" borderwidth="-1" hideicon="0">

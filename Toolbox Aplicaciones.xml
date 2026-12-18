@@ -10,11 +10,8 @@
 				<TaggedValues>
 					<Tag name="Caracol::Aplicación(UML::PackagingComponent)" type="" description="" unit="" values="" default="Aplicación"/>
 					<Tag name="Caracol::Componente(UML::Component)" type="" description="" unit="" values="" default="Componente"/>
-					<Tag name="Caracol::Función de usuario(UML::Activity)" type="" description="" unit="" values="" default="Función de usuario"/>
-					<Tag name="Caracol::Menú(UML::Class)" type="" description="" unit="" values="" default="Menú"/>
 					<Tag name="Caracol::Nodo Servicio(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio"/>
 					<Tag name="Caracol::Nodo Servicio Nube(UML::Component)" type="" description="" unit="" values="" default="Nodo Servicio Nube"/>
-					<Tag name="Caracol::Perfil de usuario(UML::Actor)" type="" description="" unit="" values="" default="Perfil de usuario"/>
 					<Tag name="Caracol::Servicio(UML::ProvidedInterface)" type="" description="" unit="" values="" default="Servicio"/>
 					<Tag name="UML::Association" type="" description="" unit="" values="" default="Asociación"/>
 				</TaggedValues>
