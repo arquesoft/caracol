@@ -64,7 +64,7 @@ function main() {
 	for (var r = 0; r < restos.length; r++) esResto[restos[r]] = true;
 	var idPapelera = vIdPorGuid(GUID_PAQUETE_PAPELERA_APLICACIONES);
 	if (restos.length && !idPapelera) {
-		Session.Prompt("Hay copias incompletas de '" + pkg.Name + "' pero no se encontró la carpeta Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones. Revise Caracol-Constantes.", promptOK);
+		Session.Prompt("Hay copias incompletas de '" + pkg.Name + "' pero no se encontró la carpeta Sandbox › Papelera de reciclaje › Capa de Aplicaciones › Aplicaciones. Revise Caracol-Constantes.", promptOK);
 		return;
 	}
 

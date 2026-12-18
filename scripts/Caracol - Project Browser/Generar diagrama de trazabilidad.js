@@ -46,8 +46,7 @@ function esEstereotipoNodo(st) {
 // Paquetes cuyo contenido nunca se muestra (Metamodelo, Sandbox y cualquier "Plantillas")
 var PAQUETES_EXCLUIDOS = {
     "{C64E9B1E-8907-4b1f-B2F5-EDC25B765C6C}": true,  // Metamodelo
-    "{1514A859-197C-4785-AE3A-953E39A984F2}": true,  // Sandbox
-    "{235871EF-0609-4952-B437-5A7CF0A5B9EB}": true   // Papelera de Reciclaje (histórico de versiones)
+    "{1514A859-197C-4785-AE3A-953E39A984F2}": true   // Sandbox (incluye Sandbox › Papelera de reciclaje)
 };
 var NOMBRES_PAQUETES_EXCLUIDOS = { "plantillas": true };
 

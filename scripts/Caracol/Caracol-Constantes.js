@@ -26,7 +26,7 @@ var GUID_PAQUETE_SERVIDORES                = "{81BDAD3B-E107-4eea-9C89-15BAC55F4
 var GUID_PAQUETE_HISTORICO_APLICACIONES    = "";                                        // Histórico › Capa de Aplicaciones › Aplicaciones
 var RUTA_PAQUETE_HISTORICO_APLICACIONES    = "Histórico/Capa de Aplicaciones/Aplicaciones";
 // Papelera: lo que se descarta (p. ej. copias incompletas de una versión editable)
-var GUID_PAQUETE_PAPELERA_APLICACIONES     = "{BD605C31-A2F7-42e9-A47D-EC1C972017FE}"; // Papelera de Reciclaje › Capa de Aplicaciones › Aplicaciones
+var GUID_PAQUETE_PAPELERA_APLICACIONES     = "{BD605C31-A2F7-42e9-A47D-EC1C972017FE}"; // Sandbox › Papelera de reciclaje › Capa de Aplicaciones › Aplicaciones
 // Plantilla de la que se crean las aplicaciones nuevas
 var GUID_PAQUETE_PLANTILLA_APLICACION     = "{A3F0D075-91F3-42f1-B4C1-69BB272997D8}"; // Proyectos › Plantillas › Aplicación
 
