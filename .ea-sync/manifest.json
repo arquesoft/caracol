@@ -55,7 +55,7 @@
  },
  "hash_mode": "utf16le",
  "last_pull": "2026-12-18T02:01:54",
- "last_push": "2026-12-18T20:53:01",
+ "last_push": "2026-12-18T20:58:33",
  "scripts": {
   "{1A75C1B9-9B85-4f86-821B-58AA3B2E4B08}": {
    "group": "{05B192DD-0EB9-4106-9E71-2EB49FC5E4EE}",
@@ -68,12 +68,12 @@
   },
   "{2C790493-FC81-413A-A45F-2F20F3A59F8A}": {
    "group": "{D36CD2AC-1F36-4082-99F1-A5031ED226DA}",
-   "hash": "819B160747256D0F3D5FC1E8E9AC9CDB13B17ACEE1FB3AF93FE6A0BAE5B69A99",
+   "hash": "7D40AC9087A03853558DE0DEFFD5FAE2FA160155DB18A8D1E02CC422FB657F84",
    "lang": "JScript",
    "name": "Paso a producción de la aplicación",
    "notes": "<Script Name=\"Paso a producción de la aplicación\" Type=\"Internal\" Language=\"JScript\"/>",
    "path": "Caracol - Project Browser/Paso a producción de la aplicación.js",
-   "sha": "8314A8DEA7FD68767BA676F453D691A17D283EF52AA202E8B725E37CC03D13A8"
+   "sha": "69A237F9E3BC6DED077B81806741BD8752A292D2526077446ABA2982B8A5DE40"
   },
   "{47E829E4-E13E-4645-BC68-23940793CBEE}": {
    "group": "{FAFE053E-784E-49BC-BF5C-0E40792152AD}",

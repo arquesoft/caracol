@@ -153,10 +153,14 @@ function main() {
 		if (parN != String(destinoId) || (anterior && parA != String(idHistorico))) {
 			var nadaCambio = parN == String(idEnCurso) && (!anterior || parA == String(V_PKG[aid2].par));
 			vLog(V_CROSS + " La transacción no se aplicó" + (errorBd ? ": " + errorBd : "") + ".");
-			vLog(nadaCambio ? "   No se cambió nada. Cuando la conexión esté bien, vuelva a ejecutar el script."
-				: "   ATENCIÓN: el estado quedó distinto al esperado. Revise la aplicación antes de reintentar.");
+			if (nadaCambio) {
+				vLog("   No se cambió nada: SQL Server revirtió la transacción completa.");
+				vLog("   Causas posibles: se cayó la conexión con el repositorio, o la base rechazó alguna sentencia del script");
+				vLog("   (EA no entrega el mensaje de error de SQL Server). Revise la conexión y vuelva a ejecutar el script.");
+				vLog("   Si vuelve a fallar con la conexión bien, es un error del script: envíe esta salida a Arquesoft.");
+			} else vLog("   ATENCIÓN: el estado quedó distinto al esperado. Revise la aplicación antes de reintentar.");
 			endScript();
-			Session.Prompt("No se pasó a producción '" + pkg.Name + "'." + (nadaCambio ? " No se cambió nada; puede volver a ejecutar el script." : " Revise la salida del script."), promptOK);
+			Session.Prompt("No se pasó a producción '" + pkg.Name + "'." + (nadaCambio ? " No se cambió nada.\n\nRevise la salida del script para ver qué hacer." : " Revise la salida del script."), promptOK);
 			return;
 		}
 		V_PKG[pid].par = String(destinoId);
